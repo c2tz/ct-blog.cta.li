@@ -158,7 +158,7 @@ test("saves each optional service independently with official Material switches"
   ).toBeVisible();
   await giscusSwitch.click();
   await expect(giscusSwitch).toHaveJSProperty("selected", true);
-  await expect(status).toHaveText("1 service autorisé sur 4");
+  await expect(status).toHaveText("1 service autorisé sur 5");
   await expect
     .poll(() =>
       page.evaluate(() => {
@@ -181,10 +181,12 @@ test("saves each optional service independently with official Material switches"
     .toEqual({ category: false, giscus: true, ipgeo: false, speedInsights: false });
 
   await ipgeoSwitch.click();
-  await expect(status).toHaveText("2 services autorisés sur 4");
+  await expect(status).toHaveText("2 services autorisés sur 5");
   await speedInsightsSwitch.click();
-  await expect(status).toHaveText("3 services autorisés sur 4");
+  await expect(status).toHaveText("3 services autorisés sur 5");
   await page.locator('md-switch[data-cookie-preference-service="web-analytics"]').click();
+  await expect(status).toHaveText("4 services autorisés sur 5");
+  await page.locator('md-switch[data-cookie-preference-service="blog-ai"]').click();
   await expect(status).toHaveText("Tous les services autorisés");
   await expect
     .poll(() =>
@@ -259,6 +261,9 @@ test("does not turn Escape in search into an implicit privacy rejection", async 
 
   const privacyBanner = page.locator(".cookie-consent--privacy");
   await expect(privacyBanner).toBeVisible();
+  const privacyStackLevel = await privacyBanner.evaluate(
+    (element) => getComputedStyle(element).zIndex,
+  );
   const searchTrigger = page.locator("[data-site-search-trigger]");
   const openSearchButton = page.getByRole("button", { name: "Rechercher" });
   await openSearchButton.click();
@@ -266,6 +271,18 @@ test("does not turn Escape in search into an implicit privacy rejection", async 
 
   const searchDialog = page.locator("md-dialog.site-search-dialog[open]");
   await expect(searchDialog).toBeVisible();
+  // The Material scrim stays above the unchanged privacy notice. Lowering the
+  // notice to page-content levels makes the article table paint through it.
+  await expect(privacyBanner).toBeVisible();
+  await expect(privacyBanner).toHaveCSS("z-index", privacyStackLevel);
+  await expect
+    .poll(() => searchTrigger.evaluate((element) => Number(getComputedStyle(element).zIndex)))
+    .toBeGreaterThan(Number(privacyStackLevel));
+  await expect(page.locator("site-cookie-consent-banner")).toHaveAttribute(
+    "data-active-notice",
+    "privacy",
+  );
+  expect(await page.evaluate(() => localStorage.getItem("ct-cookie-consent-v2"))).toBeNull();
   await expect(openSearchButton).toBeEnabled();
   await expect(openSearchButton).not.toHaveAttribute("aria-busy", "true");
 
@@ -281,6 +298,8 @@ test("does not turn Escape in search into an implicit privacy rejection", async 
   await page.keyboard.press("Escape");
   await expect(searchDialog).toBeHidden();
   await expect(privacyBanner).toBeVisible();
+  await expect(privacyBanner).toHaveCSS("z-index", privacyStackLevel);
+  await expect(searchTrigger).toHaveCSS("z-index", "auto");
   await expect(page.locator("site-cookie-consent-banner")).toHaveAttribute(
     "data-active-notice",
     "privacy",

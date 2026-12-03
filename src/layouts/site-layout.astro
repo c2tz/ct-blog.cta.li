@@ -58,6 +58,8 @@ const dynamicColorPaletteStorageKey = SITE_STORAGE_KEYS.materialDynamicColorPale
 const dynamicColorRoles = MATERIAL_DYNAMIC_COLOR_ROLES;
 const explicitContentCookieName = SITE_COOKIE_NAMES.explicitContentAcknowledgement;
 const explicitContentStorageKey = SITE_STORAGE_KEYS.explicitContentAcknowledgement;
+const consentStorageKey = SITE_STORAGE_KEYS.cookieConsent;
+const consentCookieName = SITE_COOKIE_NAMES.cookieConsent;
 const legacyDetailStorageKey = SITE_LEGACY_STORAGE_KEYS.homeDetailView;
 const detailCookieName = SITE_COOKIE_NAMES.homeDetailView;
 const legacyDetailCookieName = SITE_LEGACY_COOKIE_NAMES.homeDetailView;
@@ -90,6 +92,8 @@ const speedInsightsVersion = speedInsightsPackage.version;
         legacyDetailStorageKey,
         legacyThemeStorageKey,
         themeStorageKey,
+        consentStorageKey,
+        consentCookieName,
       }}
     >
       (() => {
@@ -234,9 +238,43 @@ const speedInsightsVersion = speedInsightsPackage.version;
           }
         };
 
+        const syncSearchConsent = () => {
+          let stored;
+          try {
+            stored = localStorage.getItem(consentStorageKey);
+          } catch {}
+          // Match v2 validation before paint; older choices never imply AI consent.
+          const consent = [stored, readCookie(consentCookieName)]
+            .map((value) => {
+              try {
+                const state = JSON.parse(value);
+                const services = state?.services;
+                return state?.version === 2 &&
+                  typeof state.updatedAt === "string" &&
+                  state.updatedAt &&
+                  services &&
+                  !Array.isArray(services) &&
+                  ["giscus", "ipgeo", "speed-insights"].every(
+                    (service) => typeof services[service] === "boolean",
+                  ) &&
+                  ["web-analytics", "blog-ai"].every(
+                    (service) =>
+                      !Object.hasOwn(services, service) || typeof services[service] === "boolean",
+                  )
+                  ? state
+                  : null;
+              } catch {
+                return null;
+              }
+            })
+            .find(Boolean);
+          root.toggleAttribute("data-blog-ai-consent", consent?.services["blog-ai"] === true);
+        };
+
         const syncPageAppearance = () => {
           const theme = syncThemePreference();
           const detailed = syncDetailView();
+          syncSearchConsent();
           syncDynamicColor(theme, detailed);
         };
 
@@ -249,7 +287,8 @@ const speedInsightsVersion = speedInsightsPackage.version;
           if (
             event.key === null ||
             event.key === themeStorageKey ||
-            event.key === legacyThemeStorageKey
+            event.key === legacyThemeStorageKey ||
+            event.key === consentStorageKey
           ) {
             syncPageAppearance();
           }
@@ -356,7 +395,10 @@ const speedInsightsVersion = speedInsightsPackage.version;
     <script>
       import "@/assets/js/app-bootstrap";
     </script>
-    <a class="skip-link" href="#main-content"> Aller au contenu </a>
+    <a class="skip-link" href="#main-content">
+      {" "}
+      Aller au contenu{" "}
+    </a>
     <Header />
     <main id="main-content" class="site-main" tabindex="-1">
       <div class="site-content">
@@ -368,6 +410,8 @@ const speedInsightsVersion = speedInsightsPackage.version;
     <SiteTooltip />
     {shouldEnhanceContent && <ImagePreview />}
     {readingProgress && <ScrollTopButton />}
-    {shouldEnhanceContent && <script>import "@/assets/js/content-enhancements.js";</script>}
+    {shouldEnhanceContent && <script>
+      import "@/assets/js/content-enhancements.js";
+    </script>}
   </body>
 </html>

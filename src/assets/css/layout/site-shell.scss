@@ -41,6 +41,22 @@
   }
 }
 
+@media (max-width: 380px) {
+  html[data-home-detail-view="true"][data-blog-ai-consent]
+    .site-header:has(.site-search-trigger[data-search-ai-enabled="true"]) {
+    flex-wrap: wrap;
+    row-gap: 0.75rem;
+
+    .site-header-title {
+      flex-basis: 100%;
+    }
+
+    .site-header-actions {
+      margin-inline-start: auto;
+    }
+  }
+}
+
 .skip-link {
   position: fixed;
   z-index: 10000;

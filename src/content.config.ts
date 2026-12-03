@@ -30,6 +30,7 @@ const blog = defineCollection({
       title: z.string().trim().min(1).max(BLOG_POST_TITLE_MAX_LENGTH),
       description: z.string().trim().min(1).max(BLOG_POST_DESCRIPTION_MAX_LENGTH).optional(),
       listed: z.boolean().default(true),
+      ai: z.boolean().default(true),
       priority: z.number().int().min(0).max(100).optional(),
       tags: z
         .array(blogTagSchema)

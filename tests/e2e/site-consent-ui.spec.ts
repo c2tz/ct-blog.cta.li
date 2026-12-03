@@ -39,12 +39,12 @@ test("renders granular cookie preference controls", async ({ page }) => {
   expect(
     await allowButton
       .locator('md-icon[slot="icon"]')
-      .evaluate((icon) => icon.textContent?.codePointAt(0)),
+      .evaluate((icon) => icon.textContent?.trim().codePointAt(0)),
   ).toBe(0xe5ca);
   expect(
     await rejectButton
       .locator('md-icon[slot="icon"]')
-      .evaluate((icon) => icon.textContent?.codePointAt(0)),
+      .evaluate((icon) => icon.textContent?.trim().codePointAt(0)),
   ).toBe(0xe5cd);
   const rejectColors = await rejectButton.evaluate((button) => ({
     button: getComputedStyle(button).getPropertyValue("--md-filled-button-container-color").trim(),
@@ -56,7 +56,7 @@ test("renders granular cookie preference controls", async ({ page }) => {
 
   await expect(panel).toHaveAttribute("data-cookie-preference-state", "rejected");
   await expect(panel.getByText("Aucun service autorisé", { exact: true })).toBeVisible();
-  await expect(serviceSwitches).toHaveCount(4);
+  await expect(serviceSwitches).toHaveCount(5);
   for (const serviceSwitch of await serviceSwitches.all()) {
     await expect(serviceSwitch).toHaveJSProperty("selected", false);
   }

@@ -1,0 +1,5 @@
+OpenAI Blossom logo, black variant (inverted to white in the dark theme).
+Source: https://cdn.openai.com/brand/openai-logos.zip
+Guidelines and usage terms: https://openai.com/brand/
+The OpenAI logo is a trademark of OpenAI. Original SVG geometry and colors preserved.
+Used to identify the provider of article answers; served locally.
