@@ -17,6 +17,7 @@ import { fileURLToPath } from "node:url";
 import rehypeAutolinkHeadings from "rehype-autolink-headings";
 import rehypeSlug from "rehype-slug";
 import { getFileGitDates } from "./src/lib/git-dates.mjs";
+import { rehypeMathMl, remarkMathPlugin } from "./src/lib/markdown-math.mjs";
 import remarkHugoMaterialShortcodes from "./src/lib/remark-hugo-material-shortcodes.mjs";
 import rehypePostToc from "./src/lib/rehype-post-toc.mjs";
 import { BLOG_MEDIA_ORIGIN, VIDEO_PREVIEW_PREFIX } from "./src/lib/video-sources.mjs";
@@ -218,7 +219,7 @@ export default defineConfig({
       ],
     },
     processor: unified({
-      remarkPlugins: [remarkHugoMaterialShortcodes],
+      remarkPlugins: [remarkMathPlugin, remarkHugoMaterialShortcodes],
       rehypePlugins: [
         rehypeSlug,
         [
@@ -231,6 +232,7 @@ export default defineConfig({
           },
         ],
         rehypePostToc,
+        rehypeMathMl,
         () => (tree, file) => {
           const walk = (node) => {
             if (!node || typeof node !== "object") return;

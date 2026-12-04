@@ -75,10 +75,14 @@ test("cancels pending rich tooltip sizing when Escape closes it during a layout 
 test("paints the complete simple tooltip on its first visible frames", async ({ page }) => {
   await gotoRoute(page, "/");
   await waitForAppReady(page);
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
 
   const frames = await page.evaluate(async () => {
     const surface = document.querySelector<HTMLElement>("[data-site-tooltip-surface]");
-    const trigger = document.querySelector<HTMLElement>(".site-search-trigger-button");
+    const trigger = document.querySelector<HTMLElement>("[data-search-open]");
     if (!surface || !trigger) throw new Error("Missing tooltip or trigger");
 
     return new Promise<Array<{ text: string; opacity: string }>>((resolve, reject) => {
@@ -104,14 +108,20 @@ test("paints the complete simple tooltip on its first visible frames", async ({ 
 test("shows one accessible simple tooltip without creating keyboard stops", async ({ page }) => {
   await gotoRoute(page, "/");
   await waitForAppReady(page);
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
 
-  const trigger = page.locator("md-icon-button.site-search-trigger-button");
+  const trigger = page.locator("[data-search-open]");
   const tooltip = page.locator("[data-site-tooltip-surface]");
   await expect(tooltip).toHaveCount(1);
   await expect(tooltip).toHaveAttribute("role", "tooltip");
   await expect(tooltip).not.toHaveAttribute("tabindex");
   await expect(tooltip.locator("a, button, input, select, textarea")).toHaveCount(0);
   await expect(trigger).not.toHaveAttribute("title");
+  await expect(trigger).toHaveRole("button");
+  await expect(trigger).toHaveAccessibleName("Rechercher");
   await expect(trigger).toHaveAttribute("data-tooltip", "Rechercher");
 
   await trigger.focus();
@@ -132,13 +142,7 @@ test("shows one accessible simple tooltip without creating keyboard stops", asyn
   const tooltipId = await tooltip.getAttribute("id");
   expect(tooltipId).toBeTruthy();
   await expect(trigger).toHaveAttribute("aria-describedby", tooltipId!);
-  await expect
-    .poll(() =>
-      trigger.evaluate((element) =>
-        element.shadowRoot?.querySelector("button")?.getAttribute("aria-describedby"),
-      ),
-    )
-    .toBe(tooltipId);
+  await expect(trigger).toHaveAccessibleDescription("Rechercher");
 
   await trigger.hover();
   await page.mouse.move(1, 1);
@@ -162,13 +166,7 @@ test("shows one accessible simple tooltip without creating keyboard stops", asyn
   await page.keyboard.press("Escape");
   await expectPopoverOpen(tooltip, false);
   await expect(trigger).not.toHaveAttribute("aria-describedby");
-  await expect
-    .poll(() =>
-      trigger.evaluate((element) =>
-        element.shadowRoot?.querySelector("button")?.getAttribute("aria-describedby"),
-      ),
-    )
-    .toBeNull();
+  await expect(trigger).toHaveAccessibleDescription("");
   await expect
     .poll(() => trigger.evaluate((element) => element.matches(":focus-within")))
     .toBe(true);
@@ -197,13 +195,7 @@ test("shows one accessible simple tooltip without creating keyboard stops", asyn
       }),
     )
     .toBe(1);
-  await expect
-    .poll(() =>
-      trigger.evaluate((element) =>
-        element.shadowRoot?.querySelector("button")?.getAttribute("aria-describedby"),
-      ),
-    )
-    .toBe(tooltipId);
+  await expect(trigger).toHaveAccessibleDescription("Rechercher");
 
   await trigger.blur();
   await expectPopoverOpen(tooltip, false);
@@ -272,8 +264,12 @@ test("shows one accessible simple tooltip without creating keyboard stops", asyn
 test("dismisses trigger tooltips throughout search dialog open and close", async ({ page }) => {
   test.skip(test.info().project.name.includes("mobile"), "Hover lifecycle needs a fine pointer.");
   await gotoRoute(page, "/");
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
 
-  const trigger = page.locator("md-icon-button.site-search-trigger-button");
+  const trigger = page.locator("[data-search-open]");
   const dialog = page.locator("md-dialog.site-search-dialog");
   const closeButton = dialog.locator("[data-search-close]");
   const tooltip = page.locator("[data-site-tooltip-surface]");
@@ -282,12 +278,12 @@ test("dismisses trigger tooltips throughout search dialog open and close", async
   await expectPopoverOpen(tooltip, true);
   await trigger.click();
   await expect(dialog).toHaveAttribute("open", "");
-  await expect(trigger).toHaveAttribute("data-aria-expanded", "true");
+  await expect(trigger).toHaveAttribute("aria-expanded", "true");
   await expectPopoverOpen(tooltip, false);
 
   await closeButton.click();
   await expect(dialog).not.toHaveAttribute("open", "");
-  await expect(trigger).toHaveAttribute("data-aria-expanded", "false");
+  await expect(trigger).toHaveAttribute("aria-expanded", "false");
   await expect(trigger).toBeFocused();
   await page.waitForTimeout(250);
   await expectPopoverOpen(tooltip, false);

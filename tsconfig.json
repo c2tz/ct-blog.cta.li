@@ -2,6 +2,8 @@
   "extends": "astro/tsconfigs/strict",
   "include": [".astro/types.d.ts", "**/*"],
   "exclude": [
+    ".generated",
+    ".vercel",
     "dist",
     "node_modules",
     "public/pagefind",

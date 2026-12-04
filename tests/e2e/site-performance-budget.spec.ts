@@ -1,6 +1,7 @@
 import { gzipSync } from "node:zlib";
 import type { Page } from "@playwright/test";
 import { clearConsentState, expect, gotoRoute, test, waitForAppReady } from "./site-fixture";
+import { useClassicSearch } from "./site-search-helpers";
 
 // Same-origin HTML, JS and CSS after app initialization, plus Pagefind's index on
 // first search. Fonts and images retain their separate static/performance checks.
@@ -66,9 +67,14 @@ test("bounds the first search including deferred modules and index", async ({ pa
   const check = observeAssets(page, new URL(baseURL!).origin);
   await gotoRoute(page, "/");
   await waitForAppReady(page);
-  await page.getByRole("button", { name: "Rechercher", exact: true }).dispatchEvent("click");
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
+  await page.locator("[data-search-open]").dispatchEvent("click");
   const dialog = page.locator("md-dialog.site-search-dialog[open]");
   await expect(dialog).toBeVisible();
+  await useClassicSearch(dialog);
   await dialog.getByRole("searchbox", { name: "Mot-clé, titre ou contenu" }).fill("bienvenue");
   await expect(dialog.locator('a[href="/posts/bienvenue-sur-ct-blog"]')).toBeVisible();
   await check(340);

@@ -2,6 +2,7 @@ import { initScrollProgressBar, removeReadingProgress } from "./app/reading-prog
 import { initSiteTooltips } from "./app/site-tooltips.js";
 import { initKeyboardNavigation } from "./app/keyboard-navigation.js";
 import { rethrowPageLoadError } from "./app/page-lifecycle.js";
+import { initSearchMaterialEffects } from "./app/site-search-material-effects.js";
 
 const RICH_TOOLTIP_SELECTOR = "[data-rich-tooltip-trigger]";
 const CONTEXT_POPOVER_SELECTOR = [
@@ -49,6 +50,7 @@ async function initProseImageEnhancements() {
 }
 
 function initApp() {
+  document.querySelectorAll("[data-site-search-trigger]").forEach(initSearchMaterialEffects);
   initKeyboardNavigation();
   initSiteTooltips();
   initConditionalEnhancements();
