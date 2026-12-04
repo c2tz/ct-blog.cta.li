@@ -14,6 +14,11 @@ export function normalizeSelectedTags(value, limit) {
   return [...new Set(tags.filter((tag) => typeof tag === "string"))].slice(0, limit);
 }
 
+export function dateValue(value) {
+  const date = Date.parse(value ?? "");
+  return Number.isNaN(date) ? Number.POSITIVE_INFINITY : date;
+}
+
 export function formatDate(value, formatter) {
   if (!value) return undefined;
   const date = new Date(value);

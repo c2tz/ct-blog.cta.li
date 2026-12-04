@@ -1,5 +1,5 @@
 ---
-import SiteSearchAi from "./site-search-ai.astro";
+import { SORT_OPTIONS } from "./site-search-model";
 
 interface Props {
   deferred?: boolean;
@@ -11,7 +11,6 @@ const resultsId = `${idPrefix}-results`;
 const tagsId = `${idPrefix}-tags`;
 const statusId = `${idPrefix}-status`;
 const limitId = `${idPrefix}-filter-limit`;
-const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
 ---
 
 <section
@@ -36,9 +35,7 @@ const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
           aria-describedby={`${statusId} ${limitId}`}
           data-search-input
         >
-          <md-icon slot="leading-icon" aria-hidden="true">
-            &#xE8B6;
-          </md-icon>
+          <md-icon slot="leading-icon" aria-hidden="true">&#xE8B6;</md-icon>
         </md-filled-text-field>
 
         <md-icon-button
@@ -52,6 +49,37 @@ const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
           <md-icon aria-hidden="true">&#xE5CD;</md-icon>
         </md-icon-button>
       </div>
+
+      <span class="site-search-panel-divider" aria-hidden="true"></span>
+      <md-filled-select
+        id={`${idPrefix}-sort`}
+        name="sort"
+        class="site-material-select site-search-panel-sort-select"
+        label="Tri par"
+        aria-label="Trier les résultats"
+        menu-positioning="popover"
+        value={deferred ? undefined : "relevance"}
+        data-sort-select
+      >
+        <md-icon slot="trailing-icon" class="site-material-select-arrow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" focusable="false">
+            <path d="M7 10l5 5 5-5z"></path>
+          </svg>
+        </md-icon>
+        {
+          SORT_OPTIONS.map((option) => (
+            <md-select-option
+              class="site-material-select-option"
+              value={option.value}
+              display-text={option.label}
+              aria-label={option.accessibleLabel}
+              selected={!deferred && option.value === "relevance" ? true : undefined}
+            >
+              <span slot="headline">{option.label}</span>
+            </md-select-option>
+          ))
+        }
+      </md-filled-select>
     </div>
   </form>
 
@@ -74,9 +102,7 @@ const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
         aria-label="Effacer les filtres sélectionnés"
         data-clear-filters
       >
-        <md-icon slot="icon" aria-hidden="true">
-          &#xE5CD;
-        </md-icon>
+        <md-icon slot="icon" aria-hidden="true">&#xE5CD;</md-icon>
         <span>Effacer filtres</span>
       </md-text-button>
     </div>
@@ -98,8 +124,7 @@ const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
       indeterminate
       four-color
       aria-hidden="true"
-      data-search-progress
-    ></md-linear-progress>
+      data-search-progress></md-linear-progress>
   </div>
 
   <div class="site-search-panel-filters">
@@ -108,10 +133,8 @@ const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
       class="site-search-panel-tags"
       aria-label="Filtrer par tags"
       data-search-tags
-      hidden
-    ></md-chip-set>
+      hidden></md-chip-set>
   </div>
 
   <ol id={resultsId} class="site-search-panel-results" data-search-results></ol>
-  {blogAiEnabled && <SiteSearchAi idPrefix={idPrefix} />}
 </section>

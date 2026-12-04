@@ -93,7 +93,6 @@ Références techniques pour les modifications plus avancées :
 - [Architecture](guide/architecture.md)
 - [Architecture du rendu et performances](guide/rendering-architecture.md)
 - [En-têtes de sécurité](guide/security-headers.md)
-- [Mode IA et exclusion des articles](guide/mode-ia.md)
 - [Validation CI adaptée aux changements](guide/ci-path-aware.md)
 - [Messages de commit](guide/commit-messages.md)
 - [Vérification sur appareils physiques](guide/physical-device-qa.md)

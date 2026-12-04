@@ -20,9 +20,7 @@ import "@/assets/css/content/prose.scss";
       </p>
 
       <h2 id="stockage-necessaire-au-site">
-        <a href="#stockage-necessaire-au-site" class="heading-link">
-          Stockage nécessaire au site
-        </a>
+        <a href="#stockage-necessaire-au-site" class="heading-link">Stockage nécessaire au site</a>
       </h2>
       <p>
         Le site conserve certaines préférences dans votre navigateur pour éviter de vous redemander
@@ -30,40 +28,36 @@ import "@/assets/css/content/prose.scss";
       </p>
       <ul>
         <li>
-          <code>ct-cookie-consent-v2</code> mémorise séparément votre choix pour les commentaires,
-          la géolocalisation IP, le Mode IA, la mesure des performances et les statistiques de
-          fréquentation. Les anciennes préférences globales sont migrées une seule fois puis
-          supprimées.
+          <code>ct-cookie-consent-v2</code> mémorise séparément votre choix pour les commentaires, la
+          géolocalisation IP, la mesure des performances et les statistiques de fréquentation. Les anciennes
+          préférences globales sont migrées une seule fois puis supprimées.
         </li>
         <li>
-          <code>ct-explicit-content-ack</code> et <code>ct-explicit-content-ack-v1</code> mémorisent
-          l’avertissement relatif aux images pouvant être réservées à un public adulte.
+          <code>ct-explicit-content-ack</code> et <code>ct-explicit-content-ack-v1</code> mémorisent l’avertissement
+          relatif aux images pouvant être réservées à un public adulte.
         </li>
         <li>
-          <code>ct-explicit-content-age</code> mémorise la date de naissance saisie dans
-          l’avertissement afin de conserver l’état du bouton Continuer entre les visites.
+          <code>ct-explicit-content-age</code> mémorise la date de naissance saisie dans l’avertissement
+          afin de conserver l’état du bouton Continuer entre les visites.
         </li>
         <li>
           <code>site-theme-preference</code> garde le thème choisi: clair, sombre ou système.
         </li>
         <li>
-          <code>home-detail-view-v1</code> garde le choix d’affichage détaillé ou compact de la page
-          d’accueil.
+          <code>home-detail-view-v1</code> garde le choix d’affichage détaillé ou compact de la page d’accueil.
         </li>
         <li>
-          <code>site-motion-preference</code> mémorise l’activation ou la désactivation des
-          animations sur le site. Elles sont désactivées par défaut.
+          <code>site-motion-preference</code> mémorise l’activation ou la désactivation des animations
+          sur le site. Elles sont désactivées par défaut.
         </li>
         <li>
-          <code>site-material-dynamic-color-enabled-v1</code> garde le choix d’utiliser ou non les
-          couleurs de l’image Konachan en mode détaillé.
+          <code>site-material-dynamic-color-enabled-v1</code> garde le choix d’utiliser ou non les couleurs
+          de l’image Konachan en mode détaillé.
         </li>
       </ul>
 
       <h2 id="fonctionnalites-locales">
-        <a href="#fonctionnalites-locales" class="heading-link">
-          Fonctionnalités locales
-        </a>
+        <a href="#fonctionnalites-locales" class="heading-link">Fonctionnalités locales</a>
       </h2>
       <p>
         Certaines options améliorent l’expérience sans créer de compte utilisateur. Les fonds
@@ -72,53 +66,36 @@ import "@/assets/css/content/prose.scss";
       </p>
       <ul>
         <li>
-          <code>home-konachan-backgrounds-v9</code> conserve temporairement la liste des images
-          chargées pour l’accueil.
+          <code>home-konachan-backgrounds-v9</code> conserve temporairement la liste des images chargées
+          pour l’accueil.
         </li>
         <li>
-          <code>home-konachan-rating-preference-v1</code> garde la préférence de classement des
-          images d’accueil.
+          <code>home-konachan-rating-preference-v1</code> garde la préférence de classement des images
+          d’accueil.
         </li>
         <li>
-          <code>site-material-dynamic-color-palette-v1</code> conserve la dernière palette Material
-          générée depuis l’image afin de l’appliquer sans clignotement sur les autres pages.
+          <code>site-material-dynamic-color-palette-v1</code> conserve la dernière palette Material générée
+          depuis l’image afin de l’appliquer sans clignotement sur les autres pages.
         </li>
         <li>
-          <code>site-ip-geolocation-v3</code> garde temporairement l’adresse IP, le pays, l’ASN et
-          le nom de l’organisation réseau afin de limiter les appels répétés à l’API de
-          géolocalisation.
+          <code>site-ip-geolocation-v3</code> garde temporairement l’adresse IP, le pays, l’ASN et le
+          nom de l’organisation réseau afin de limiter les appels répétés à l’API de géolocalisation.
         </li>
       </ul>
 
       <h2 id="services-externes">
-        <a href="#services-externes" class="heading-link">
-          Services externes
-        </a>
+        <a href="#services-externes" class="heading-link">Services externes</a>
       </h2>
       <p>
         Le site peut contacter des services externes uniquement pour les fonctionnalités visibles:
         récupérer une géolocalisation IP, charger les commentaires Giscus sur les articles, ou
         mesurer les performances via Vercel Speed Insights et les visites via Vercel Web Analytics
-        en production, ou répondre aux questions sur les articles avec OpenAI.
+        en production.
       </p>
       <p>
         Chaque service n’est chargé qu’après votre accord individuel. Si vous le refusez, l’adresse
         IP disparaît du pied de page, Giscus n’est pas chargé, ou le service de mesure concerné
-        reste inactif. Sans accord pour le Mode IA, la loupe et la recherche classique restent
-        disponibles, y compris en mode détaillé.
-      </p>
-
-      <h3>Mode IA avec OpenAI</h3>
-      <p>
-        Après votre accord, une question reconnue dans le champ de recherche peut être envoyée à
-        OpenAI avec des extraits d’articles du blog pour produire une réponse. Le choix du Mode IA
-        est indépendant de l’affichage détaillé : activer cet affichage ne donne pas cet accord. Les
-        anciens choix de services ne l’activent pas non plus.
-      </p>
-      <p>
-        Vous pouvez retirer cet accord dans le panneau ci-dessous. Le complément IA est alors
-        masqué, la demande en cours est annulée dans le navigateur et aucune nouvelle question n’est
-        envoyée par la recherche. Cela ne retire pas les données déjà transmises.
+        reste inactif.
       </p>
 
       <h3>Statistiques de fréquentation Vercel Web Analytics</h3>
@@ -134,22 +111,20 @@ import "@/assets/css/content/prose.scss";
         transmises. Les anciens consentements ne valent pas acceptation de ce nouveau service.
       </p>
       <p>
-        <a href="https://vercel.com/docs/analytics/privacy-policy">
-          En savoir plus sur les données traitées par Vercel Web Analytics
-        </a>
-        .
+        <a href="https://vercel.com/docs/analytics/privacy-policy"
+          >En savoir plus sur les données traitées par Vercel Web Analytics</a
+        >.
       </p>
 
       <h2 id="modifier-vos-choix-cookies">
-        <a href="#modifier-vos-choix-cookies" class="heading-link">
-          Modifier vos choix cookies
-        </a>
+        <a href="#modifier-vos-choix-cookies" class="heading-link">Modifier vos choix cookies</a>
       </h2>
       <p>
         Le panneau ci-dessous permet de modifier indépendamment chaque service, de tout autoriser,
         de tout refuser ou de réinitialiser vos choix. Vous pouvez aussi supprimer toutes les
         données depuis les réglages de votre navigateur en effaçant les cookies et les données de
-        site associées à<code>ct-blog.cta.li</code>.
+        site associées à
+        <code>ct-blog.cta.li</code>.
       </p>
 
       <CookiePreferences />

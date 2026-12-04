@@ -191,15 +191,18 @@ test("keeps consent actions uppercase and the privacy banner below the search sc
   expect(compactLayout.left).toBeGreaterThanOrEqual(7);
   expect(compactLayout.right).toBeLessThanOrEqual(compactLayout.viewportWidth - 7);
 
-  await expect(privacyBanner).toHaveCSS("z-index", "9999");
-  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
-    "data-search-loader-armed",
-    "true",
-  );
-  await page.locator("[data-search-open]").click();
+  await page.getByRole("button", { name: "Rechercher" }).click();
   await expect(page.getByRole("dialog", { name: "Recherche" })).toBeVisible();
-  await expect(privacyBanner).toHaveCSS("z-index", "9999");
-  await expect(page.locator(".site-search-trigger")).toHaveCSS("z-index", "10001");
+  await expect
+    .poll(() =>
+      page.evaluate(() => ({
+        privacyBanner: getComputedStyle(
+          document.querySelector(".cookie-consent--privacy") as Element,
+        ).zIndex,
+        search: getComputedStyle(document.querySelector(".site-search-trigger") as Element).zIndex,
+      })),
+    )
+    .toEqual({ privacyBanner: "1", search: "2" });
 });
 
 test("keeps the Material rich tooltip anchored and enhances all of its rich content", async ({

@@ -1,6 +1,6 @@
 export const GLOBAL_SECURITY_HEADER_SOURCE = "/(.*)";
 export const DOCUMENT_SECURITY_HEADER_SOURCE =
-  "/((?!api/|_astro/|fonts/|giscus/|konachan-backgrounds/|favicon\\.ico$|mask\\.webp$|.*\\.(?:css|js|mjs|map|woff2?|png|jpe?g|gif|svg|webp|avif|ico|json|xml|txt|webmanifest)$).*)";
+  "/((?!_astro/|fonts/|giscus/|konachan-backgrounds/|favicon\\.ico$|mask\\.webp$|.*\\.(?:css|js|mjs|map|woff2?|png|jpe?g|gif|svg|webp|avif|ico|json|xml|txt|webmanifest)$).*)";
 export const LICENSE_HEADER_SOURCE = "/LICENSE.txt";
 
 export const SCRIPT_SRC_BASE_TOKENS = ["'self'", "'wasm-unsafe-eval'", "https://giscus.app"];

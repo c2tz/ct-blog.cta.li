@@ -12,7 +12,6 @@ import {
   waitForNativeEnhancement,
 } from "./site-fixture";
 import { readFile } from "node:fs/promises";
-import { useClassicSearch } from "./site-search-helpers";
 
 test("enhances the Markdown video in French without preloading video data on page load", async ({
   page,
@@ -99,6 +98,7 @@ test("switches all Material menus and search dialogs between normal and quick mo
   const pageSize = page.locator("[data-page-size]");
   await expect(pageSize.locator(".site-material-select-arrow svg")).toBeVisible();
   const dialog = page.locator("[data-search-dialog]");
+  const sort = dialog.locator("[data-sort-select]");
 
   for (const [index, quick] of [true, false, true].entries()) {
     if (index) await toggle.click();
@@ -138,8 +138,15 @@ test("switches all Material menus and search dialogs between normal and quick mo
     await page.locator("[data-search-open]").click();
     await expect(dialog).toHaveJSProperty("open", true);
     await expect(page.locator("[data-search-open]")).toBeEnabled();
-    await useClassicSearch(dialog);
     await expect(dialog).toHaveJSProperty("quick", quick);
+    await expect(sort).toHaveJSProperty("quick", quick);
+    await openMaterialSelect(sort);
+    await expect(sort.locator(".site-material-select-arrow")).toHaveCSS(
+      "transform",
+      "matrix(-1, 0, 0, -1, 0, 0)",
+    );
+    await page.keyboard.press("Escape");
+    await expect(sort.locator("md-menu")).toBeHidden();
     await page.getByRole("button", { name: "Fermer la recherche" }).click();
     await expect(dialog).toHaveJSProperty("open", false);
     await expect(dialog).toBeHidden();

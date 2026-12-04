@@ -34,7 +34,6 @@ jobs:
       - name: Build production output with test routes once
         env:
           SITE_TEST_FIXTURES: "1"
-          BLOG_AI_ENABLED: "true"
         run: pnpm build
 
       - name: Run targeted Firefox and full WebKit matrix

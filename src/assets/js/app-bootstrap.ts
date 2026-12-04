@@ -24,15 +24,12 @@ let baseModulesPromise: Promise<BaseInitializers> | undefined;
 let homeUiPromise: Promise<unknown> | undefined;
 let ipGeolocationModulePromise: Promise<typeof import("@/assets/js/ip-geolocation.js")> | undefined;
 let searchModulePromise: Promise<SearchControllers> | undefined;
-let searchAuroraPromise:
-  Promise<typeof import("@/assets/js/app/site-search-aurora.js")> | undefined;
 let optionalServicesModulePromise:
   Promise<typeof import("@/assets/js/optional-services.js")> | undefined;
 let consentServicesListenerInstalled = false;
 let consentResyncInstalled = false;
 let explicitContentListenerInstalled = false;
 let searchShortcutInstalled = false;
-let searchAuroraListenerInstalled = false;
 
 type CookieConsentWindow = Window & {
   cookieConsent?: {
@@ -71,13 +68,6 @@ function hasFunctionalityConsent(service: string) {
   } catch {
     return false;
   }
-}
-
-function syncSearchAiConsent() {
-  document.documentElement.toggleAttribute(
-    "data-blog-ai-consent",
-    hasFunctionalityConsent("blog-ai"),
-  );
 }
 
 function loadConsentServices() {
@@ -169,31 +159,6 @@ async function loadSearchControllers() {
   initSiteSearchTriggers();
 }
 
-function armSearchAuroras() {
-  const load = () => {
-    if (
-      document.documentElement.dataset.homeDetailView !== "true" ||
-      !hasFunctionalityConsent("blog-ai") ||
-      !document.querySelector("[data-site-search-trigger][data-search-ai-enabled=true]")
-    ) {
-      return;
-    }
-    searchAuroraPromise ??= import("@/assets/js/app/site-search-aurora.js").catch((error) => {
-      searchAuroraPromise = undefined;
-      throw error;
-    });
-    void searchAuroraPromise
-      .then(({ initSearchAuroras }) => initSearchAuroras())
-      .catch(() => undefined);
-  };
-  if (!searchAuroraListenerInstalled) {
-    searchAuroraListenerInstalled = true;
-    document.addEventListener(SITE_EVENTS.homeDetailViewChange, load);
-    document.addEventListener(SITE_EVENTS.consentChange, load);
-  }
-  load();
-}
-
 function isEditableSearchShortcutTarget(event: KeyboardEvent) {
   return event.composedPath().some((target) => {
     if (!(target instanceof HTMLElement)) return false;
@@ -259,7 +224,6 @@ function armSearch() {
         root.dataset.searchLoaderArmed = "error";
       }
     });
-    button.removeAttribute("disabled");
   });
 }
 
@@ -303,7 +267,6 @@ function armHomeEnhancements() {
 async function bootstrapInteractivePage() {
   armSearch();
   await Promise.all([loadBaseModules(), loadHomeUi()]);
-  armSearchAuroras();
 }
 
 async function bootstrapPage() {
@@ -318,7 +281,6 @@ function scheduleBootstrap() {
   // Render first-visit notice text before the deferred Material registry.
   // Its focus handler already waits for the buttons to finish upgrading.
   defineCookieConsentControls();
-  syncSearchAiConsent();
   schedulePostPaint(() => {
     void bootstrapPage().catch((error) => {
       if (isPageUnloading()) return;
@@ -328,7 +290,6 @@ function scheduleBootstrap() {
   });
 }
 
-document.addEventListener(SITE_EVENTS.consentChange, syncSearchAiConsent);
 armConsentResync();
 armSearchShortcut();
 scheduleBootstrap();

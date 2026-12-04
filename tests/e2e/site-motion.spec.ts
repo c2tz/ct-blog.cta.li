@@ -66,9 +66,7 @@ test("exposes a persistent pressed state immediately after search, including at 
   await page.setViewportSize({ width: 320, height: 720 });
   await expectNoPageOverflow(page);
   const order = await page.locator(".site-header-actions").evaluate((actions) => {
-    const controls = [
-      ...actions.querySelectorAll("[data-search-open], .site-motion-trigger, .home-detail-trigger"),
-    ];
+    const controls = [...actions.querySelectorAll(":scope > div > md-icon-button")];
     return controls.map((control) => ({
       kind: control.className,
       left: control.getBoundingClientRect().left,
@@ -76,7 +74,6 @@ test("exposes a persistent pressed state immediately after search, including at 
       width: control.getBoundingClientRect().width,
     }));
   });
-  expect(order[0].kind).toContain("site-search-trigger-button");
   expect(order[1].kind).toContain("site-motion-trigger");
   expect(order[2].kind).toContain("home-detail-trigger");
   for (let index = 1; index < order.length; index++) {

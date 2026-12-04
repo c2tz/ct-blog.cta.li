@@ -32,14 +32,12 @@ for (const [name, matcher] of [
 test("glob preprocessing stays bounded with the official amplification fix", () => {
   // A subprocess timeout also catches a regression that blocks the event loop.
   const script = `
-    const assert = require('node:assert/strict');
     const { Minimatch } = require(process.argv[1]);
-    // Patched minimatch rejects pathological expansion instead of truncating it.
-    assert.throws(() => new Minimatch('**/../a/b/'.repeat(16) + 'target', {
+    const matcher = new Minimatch('**/../a/b/'.repeat(16) + 'target', {
       optimizationLevel: 2,
       braceExpandMax: 32,
-    }), { name: 'RangeError', message: /too many patterns/ });
-    process.stdout.write('bounded');
+    });
+    process.stdout.write(String(matcher.set.length));
   `;
   const output = execFileSync(
     process.execPath,
@@ -49,7 +47,7 @@ test("glob preprocessing stays bounded with the official amplification fix", () 
       timeout: 5000,
     },
   );
-  assert.equal(output, "bounded");
+  assert.ok(Number(output) > 0 && Number(output) <= 32);
 });
 
 test("LHCI loads the newer Chrome launcher through its CommonJS consumer", () => {

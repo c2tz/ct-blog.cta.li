@@ -6,7 +6,6 @@ public/konachan-backgrounds.runtime.json
 public/.landing-assets-*/
 # generated types
 .astro/
-.generated/
 .vscode
 
 # dependencies
@@ -38,6 +37,3 @@ reports/
 .idea/
 diff.txt
 .vercel/
-.vercel
-.env*
-error.log

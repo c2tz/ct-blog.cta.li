@@ -1,11 +1,12 @@
 import siteSearchStyles from "@/assets/css/components/site-search.scss?inline";
+import { isSearchSortMode } from "@/components/search/site-search-model";
 import { loadPagefindModule } from "@/components/search/site-search-pagefind";
-import { SITE_LOADING_INDICATOR_DELAY_MS } from "@/lib/site-contracts";
+import { SITE_EVENTS, SITE_LOADING_INDICATOR_DELAY_MS } from "@/lib/site-contracts";
 import { hideSiteTooltip, showSiteTooltip } from "./site-tooltips.js";
 import { loadMaterialCustomElements } from "./material-custom-elements.js";
 import { renderSearchFilters, renderSearchResults } from "./site-search-renderer.js";
-import { initSearchAi } from "./site-search-ai.js";
 import {
+  dateValue,
   formatDate,
   highlightTitle,
   isPublicSearchResultUrl,
@@ -27,11 +28,12 @@ const MAX_PRIORITY = 100;
 const RELEVANCE_PRIORITY_WEIGHT = 0.01;
 const INTERNAL_PAGEFIND_PATH = "/posts/pagefind-index-placeholder/";
 const SEARCH_MATERIAL_TAG_NAMES = [
-  "md-assist-chip",
   "md-chip-set",
   "md-dialog",
   "md-filter-chip",
+  "md-filled-select",
   "md-filled-text-field",
+  "md-select-option",
 ];
 
 function ensureSiteSearchStyles() {
@@ -83,6 +85,7 @@ class SearchPanelController {
     this.form = root.querySelector("[data-search-form]");
     this.input = root.querySelector("[data-search-input]");
     this.clearSearchButton = root.querySelector("[data-clear-search]");
+    this.sortSelect = root.querySelector("[data-sort-select]");
     this.statusElement = root.querySelector("[data-search-status]");
     this.filterActions = root.querySelector("[data-filter-actions]");
     this.clearFiltersButton = root.querySelector("[data-clear-filters]");
@@ -97,6 +100,7 @@ class SearchPanelController {
     });
     this.query = "";
     this.selectedTags = [];
+    this.sortMode = "relevance";
     this.tagFilters = [];
     this.results = [];
     this.status = "Tapez au moins deux caractères ou choisissez un filtre.";
@@ -110,10 +114,10 @@ class SearchPanelController {
     this.loadingIndicatorTimer = 0;
     this.queryDebounceTimer = 0;
     this.inputControl = undefined;
-    this.blogAi = initSearchAi(root);
 
     this.handleInput = this.handleInput.bind(this);
     this.handleSearchInputKeydown = this.handleSearchInputKeydown.bind(this);
+    this.handleDetailViewChange = this.handleDetailViewChange.bind(this);
     this.connect();
   }
 
@@ -129,6 +133,7 @@ class SearchPanelController {
     // against zero-sized geometry (0 / 0 produces invalid NaN keyframes in
     // Chromium). Autofill and pre-connect input are already mirrored above.
     if (this.input.value !== this.query) this.input.value = this.query;
+    this.syncSortControl();
     this.render();
 
     this.form.addEventListener("submit", (event) => {
@@ -141,7 +146,17 @@ class SearchPanelController {
     this.input.addEventListener("keydown", this.handleSearchInputKeydown, true);
     this.clearSearchButton.addEventListener("click", () => this.clearSearch());
     this.clearFiltersButton.addEventListener("click", () => this.clearFilters());
+    this.sortSelect.addEventListener("change", (event) => this.setSortMode(controlValue(event)));
+    document.addEventListener(SITE_EVENTS.homeDetailViewChange, this.handleDetailViewChange);
+    document.addEventListener(
+      "astro:before-swap",
+      () =>
+        document.removeEventListener(SITE_EVENTS.homeDetailViewChange, this.handleDetailViewChange),
+      { once: true },
+    );
+
     void this.connectMaterialTextField();
+    void this.connectSortMenuRepositioning();
     void this.loadTagFilters();
     void this.search(this.query.trim());
   }
@@ -158,13 +173,69 @@ class SearchPanelController {
     control.addEventListener("input", this.handleInput);
   }
 
+  async connectSortMenuRepositioning() {
+    await customElements.whenDefined("md-filled-select");
+    await this.sortSelect.updateComplete;
+
+    const dialog = this.root.closest("md-dialog");
+    if (!dialog) return;
+
+    await customElements.whenDefined("md-dialog");
+    await dialog.updateComplete;
+
+    const menu = this.sortSelect.shadowRoot?.querySelector("md-menu");
+    const dialogScroller = dialog.shadowRoot?.querySelector(".scroller");
+    if (!menu || !dialogScroller) return;
+
+    let repositionFrame = 0;
+    let tracking = false;
+    let scrollerSize;
+    const resizeObserver = new ResizeObserver(([entry]) => {
+      const size = `${entry.contentRect.width}:${entry.contentRect.height}`;
+      if (scrollerSize && scrollerSize !== size) scheduleReposition();
+      scrollerSize = size;
+    });
+
+    const scheduleReposition = () => {
+      if (!menu.open) return;
+
+      window.cancelAnimationFrame(repositionFrame);
+      repositionFrame = window.requestAnimationFrame(() => {
+        repositionFrame = 0;
+        if (menu.open) menu.reposition();
+      });
+    };
+    const startTracking = () => {
+      if (tracking) return;
+      tracking = true;
+      dialogScroller.addEventListener("scroll", scheduleReposition, { passive: true });
+      window.addEventListener("resize", scheduleReposition, { passive: true });
+      window.visualViewport?.addEventListener("resize", scheduleReposition, { passive: true });
+      resizeObserver.observe(dialogScroller);
+    };
+    const stopTracking = () => {
+      if (!tracking) return;
+      tracking = false;
+      dialogScroller.removeEventListener("scroll", scheduleReposition);
+      window.removeEventListener("resize", scheduleReposition);
+      window.visualViewport?.removeEventListener("resize", scheduleReposition);
+      resizeObserver.disconnect();
+      window.cancelAnimationFrame(repositionFrame);
+      repositionFrame = 0;
+      scrollerSize = undefined;
+    };
+
+    this.sortSelect.addEventListener("opened", startTracking);
+    this.sortSelect.addEventListener("closed", stopTracking);
+    document.addEventListener("astro:before-swap", stopTracking, { once: true });
+  }
+
   handleInput(event) {
     const value = controlValue(event);
     if (value === this.query && this.queryDebounceTimer) return;
 
     this.query = value;
     this.input.value = value;
-    this.blogAi?.updateQuery(value);
     this.renderQueryState();
     window.clearTimeout(this.queryDebounceTimer);
     this.queryDebounceTimer = window.setTimeout(() => {
@@ -214,11 +285,46 @@ class SearchPanelController {
     this.queryDebounceTimer = 0;
     this.query = "";
     this.input.value = "";
-    this.blogAi?.updateQuery("");
     if (this.inputControl) this.inputControl.value = "";
     this.renderQueryState();
     void this.search("");
     this.focus();
+  }
+
+  setSortMode(value) {
+    const nextSort = this.isDetailedView() && isSearchSortMode(value) ? value : "relevance";
+    if (this.sortMode === nextSort) return;
+
+    this.sortMode = nextSort;
+    this.syncSortControl();
+    void this.search(this.query.trim());
+  }
+
+  isDetailedView() {
+    return document.documentElement.dataset.homeDetailView === "true";
+  }
+
+  handleDetailViewChange() {
+    if (!this.isDetailedView()) {
+      if (this.sortSelect.open) {
+        this.sortSelect.addEventListener("closed", () => this.focus(), { once: true });
+      }
+      this.sortSelect.open = false;
+      this.setSortMode("relevance");
+      if (this.sortSelect.matches(":focus-within")) this.focus();
+    }
+    this.syncSortControl();
+  }
+
+  syncSortControl() {
+    // Updating a hidden Material floating label can produce NaN keyframes.
+    // Wait until detailed mode and the dialog both expose measurable geometry.
+    const dialog = this.root.closest("md-dialog");
+    if (!this.isDetailedView() || (dialog && !dialog.open)) return;
+    if (!this.sortSelect.getClientRects().length) return;
+
+    if (this.sortSelect.value !== this.sortMode) this.sortSelect.value = this.sortMode;
+    this.syncSortOptions();
   }
 
   setSelectedTags(value) {
@@ -278,6 +384,12 @@ class SearchPanelController {
 
   renderResults() {
     renderSearchResults(this.resultsElement, this.results, () => this.focus());
+  }
+
+  syncSortOptions() {
+    this.sortSelect.querySelectorAll("md-select-option").forEach((option) => {
+      option.selected = option.value === this.sortMode;
+    });
   }
 
   async loadPagefind() {
@@ -380,7 +492,7 @@ class SearchPanelController {
 
       const resultRefs = response.results
         .filter((result) => !isInternalPagefindUrl(result.raw_url))
-        .slice(0, EXPANDED_RESULT_FETCH_LIMIT);
+        .slice(0, this.resultFetchLimit());
       const results = await this.withSearchTimeout(
         Promise.all(
           resultRefs.map(async (result) => {
@@ -420,10 +532,6 @@ class SearchPanelController {
           };
         });
 
-      this.blogAi?.updateResults(
-        query,
-        mappedResults.map((result) => result.title),
-      );
       this.results = this.sortResults(
         mappedResults.filter((result) => this.matchesSelectedTags(result, this.selectedTags)),
       ).slice(0, RESULT_LIMIT);
@@ -436,7 +544,6 @@ class SearchPanelController {
       if (currentRequest !== this.requestId) return;
 
       this.results = [];
-      this.blogAi?.updateResults(query, []);
       this.status = "Recherche indisponible pour le moment. Réessayez dans quelques instants.";
       this.render();
     } finally {
@@ -488,24 +595,52 @@ class SearchPanelController {
 
   pagefindSearchOptions() {
     const options = { filters: { not: { internal: "placeholder" } } };
+    const sort = this.pagefindSort();
 
     if (this.selectedTags.length === 1) options.filters.tag = this.selectedTags[0] ?? "";
     else if (this.selectedTags.length > 1) options.filters.tag = this.selectedTags;
+    if (sort) options.sort = sort;
     return options;
   }
 
+  pagefindSort() {
+    if (this.sortMode === "created-desc") return { created: "desc" };
+    if (this.sortMode === "title-asc") return { "title-order": "asc" };
+    return undefined;
+  }
+
   sortResults(results) {
-    return [...results].sort(
-      (left, right) => this.relevanceValue(right) - this.relevanceValue(left),
-    );
+    if (this.sortMode === "relevance") {
+      return [...results].sort(
+        (left, right) => this.relevanceValue(right) - this.relevanceValue(left),
+      );
+    }
+
+    if (this.sortMode === "title-asc") {
+      // The complete index was ordered with the French collator at build time.
+      return results;
+    }
+
+    return [...results].sort((left, right) => {
+      const leftTime = dateValue(left.createdAt);
+      const rightTime = dateValue(right.createdAt);
+      if (leftTime === rightTime) return 0;
+      if (!Number.isFinite(leftTime)) return 1;
+      if (!Number.isFinite(rightTime)) return -1;
+      return rightTime - leftTime;
+    });
   }
 
   relevanceValue(result) {
     return result.score + result.priority * RELEVANCE_PRIORITY_WEIGHT;
   }
 
+  resultFetchLimit() {
+    return this.sortMode === "relevance" ? EXPANDED_RESULT_FETCH_LIMIT : RESULT_LIMIT;
+  }
+
   hasActiveFilters() {
-    return this.selectedTags.length > 0;
+    return this.selectedTags.length > 0 || this.sortMode !== "relevance";
   }
 
   matchesSelectedTags(result, selectedTags) {
@@ -602,7 +737,7 @@ export function initSiteSearchTriggers() {
           customElements.whenDefined("md-filled-text-field"),
           customElements.whenDefined("md-icon-button"),
         ]);
-        // Connecting deferred Material fields while the dialog is display:none makes
+        // Opening the deferred select while its dialog is display:none makes
         // Material Web animate its floating label from zero-sized geometry and
         // Chromium rejects the resulting NaN keyframes. Wait only until the
         // native modal surface exists, then connect during (not after) the open
@@ -630,7 +765,10 @@ export function initSiteSearchTriggers() {
             window.requestAnimationFrame(resolve);
           });
           const controller = initSiteSearchPanel(panel, { includeDeferred: true });
-          controller?.blogAi?.updateQuery(controller.input.value ?? "");
+          // A controller may already exist when the dialog is reopened after a
+          // compact-to-wide resize. Synchronize only now that Material can
+          // measure the visible select safely.
+          controller?.syncSortControl();
         }
         await showPromise;
         // Set the initial focus before re-enabling the trigger. A delayed focus

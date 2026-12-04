@@ -178,8 +178,8 @@ recompressées en gzip pour rester comparables entre serveurs ; les images et po
 de ce budget. Chaque mesure produit une pièce jointe JSON Playwright avec le détail des ressources.
 
 `site-search-ranking.spec.ts` utilise un véritable index Pagefind de 101 articles, créé en mémoire
-et servi uniquement par l'interception réseau des tests. Il vérifie que la recherche par mots-clés ou par tag conserve
-la limite de douze résultats affichés.
+et servi uniquement par l'interception réseau des tests. Il vérifie le classement complet et le
+chargement limité aux douze fiches affichées lors d'un tri alphabétique.
 
 ### `pnpm test:lighthouse`
 
@@ -279,9 +279,10 @@ dossier `public/` avant `pnpm dev` ou `pnpm build`. Les validations automatisée
 Nettoie l'ancien index Pagefind, indexe uniquement `dist/posts/**/index.html`, puis prépare le
 chargeur utilisé en développement. `pnpm build` l'exécute déjà.
 
-Les résultats sont classés automatiquement par pertinence : les cent meilleurs résultats
-Pagefind sont ajustés selon la priorité éditoriale, puis limités à douze fiches affichées.
-Le chargeur et les filtres permettent une nouvelle tentative après
+Le tri « Titre A–Z » utilise un rang calculé au build avec la collation française, les accents et
+les nombres. Pagefind applique ce rang à l'ensemble de l'index avant la sélection des douze
+résultats affichés. Le mode « Pertinence » conserve le reclassement des cent meilleurs résultats
+avec la priorité éditoriale. Le chargeur et les filtres permettent une nouvelle tentative après
 un échec, sans demander au visiteur de recharger toute la page.
 
 ### `pnpm minify:html`

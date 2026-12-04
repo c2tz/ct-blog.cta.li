@@ -30,7 +30,7 @@ cache policy, size and payload contracts on the deployed origin.
 
 - Confirm the image warning blocks the page, then continue and choose `REFUSER`; reload and verify
   that optional services remain disabled.
-- Open search, select a tag, close it with the visible close action, and verify keyboard or
+- Open search, change its sort order, close it with the visible close action, and verify keyboard or
   touch focus returns to the trigger.
 - Open a post image, including once after first zooming the page. Check that opening does not jump
   toward the close button. At normal zoom, swipe between images; when magnified, pan natively in

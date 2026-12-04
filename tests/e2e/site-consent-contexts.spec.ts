@@ -30,13 +30,7 @@ test("keeps preference switches synchronized across tabs without restoring revok
           () => JSON.parse(localStorage.getItem("ct-cookie-consent-v2") || "null")?.services,
         ),
       )
-      .toEqual({
-        giscus: false,
-        ipgeo: false,
-        "speed-insights": true,
-        "web-analytics": false,
-        "blog-ai": false,
-      });
+      .toEqual({ giscus: false, ipgeo: false, "speed-insights": true, "web-analytics": false });
     await expect(
       otherPage.locator('[data-cookie-preference-service="speed-insights"]'),
     ).toHaveJSProperty("selected", true);

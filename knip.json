@@ -1,7 +1,6 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "entry": [
-    "api/**/*.ts",
     "astro.config.mjs",
     "playwright.config.ts",
     "src/content.config.ts",
@@ -15,7 +14,6 @@
     "tests/e2e/**/*.spec.ts"
   ],
   "project": [
-    "api/**/*.ts",
     ".github/workflows/*.yml",
     "astro.config.mjs",
     "playwright.config.ts",
@@ -23,7 +21,7 @@
     "scripts/**/*.mjs",
     "tests/**/*.{mjs,ts}"
   ],
-  "ignore": [".astro/**", ".generated/**", "dist/**", "public/pagefind/**"],
+  "ignore": [".astro/**", "dist/**", "public/pagefind/**"],
   "ignoreDependencies": [
     "@types/node",
     "material-symbols",

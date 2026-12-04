@@ -34,20 +34,6 @@ const { labelledby = "modifier-vos-choix-cookies" } = Astro.props;
     <div class="cookie-preferences-services" aria-label="Services optionnels">
       <section class="cookie-preferences-service">
         <div class="cookie-preferences-service-copy">
-          <p class="cookie-preferences-service-title">Mode IA</p>
-          <p class="cookie-preferences-service-description">
-            Autorise l’envoi de vos questions et d’extraits d’articles à OpenAI pour compléter la
-            recherche en mode détaillé. Sans cet accord, la recherche classique reste disponible.
-          </p>
-        </div>
-        <md-switch
-          data-cookie-preference-service="blog-ai"
-          aria-label="Mode IA. Autorise l’envoi de vos questions et d’extraits d’articles à OpenAI pour compléter la recherche en mode détaillé. Sans cet accord, la recherche classique reste disponible."
-        ></md-switch>
-      </section>
-
-      <section class="cookie-preferences-service">
-        <div class="cookie-preferences-service-copy">
           <p class="cookie-preferences-service-title">Commentaires Giscus</p>
           <p class="cookie-preferences-service-description">
             Autorise le service de commentaires sur les articles. Vous gardez ensuite le choix de le
@@ -114,9 +100,7 @@ const { labelledby = "modifier-vos-choix-cookies" } = Astro.props;
           data-cookie-preference-action="reject-all"
           has-icon
         >
-          <md-icon slot="icon" aria-hidden="true">
-            &#xE5CD;
-          </md-icon>
+          <md-icon slot="icon" aria-hidden="true">&#xE5CD;</md-icon>
           Tout refuser
         </md-filled-button>
         <md-filled-tonal-button
@@ -126,9 +110,7 @@ const { labelledby = "modifier-vos-choix-cookies" } = Astro.props;
           data-cookie-preference-action="accept-all"
           has-icon
         >
-          <md-icon slot="icon" aria-hidden="true">
-            &#xE5CA;
-          </md-icon>
+          <md-icon slot="icon" aria-hidden="true">&#xE5CA;</md-icon>
           Tout autoriser
         </md-filled-tonal-button>
       </div>
@@ -146,7 +128,8 @@ const { labelledby = "modifier-vos-choix-cookies" } = Astro.props;
       data-cookie-preferences-feedback
       role="status"
       aria-live="polite"
-    ></p>
+    >
+    </p>
   </section>
 </site-cookie-preferences>
 

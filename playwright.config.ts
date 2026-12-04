@@ -7,7 +7,7 @@ const nightly = process.env.PLAYWRIGHT_NIGHTLY === "1";
 const firefoxNightlyTestMatch =
   /(?:image-preview-(?:core|interactions|generated|viewport)|site-resilience)\.spec\.ts/;
 const webkitPullRequestTestMatch =
-  /(?:image-preview-(?:core|interactions|generated|viewport)|site-(?:ai-search|archive|consent(?:-contexts)?|content|giscus|loading-recovery|motion|navigation|rendering|search|search-ranking|tooltips))\.spec\.ts/;
+  /(?:image-preview-(?:core|interactions|generated|viewport)|site-(?:archive|consent(?:-contexts)?|content|giscus|loading-recovery|motion|navigation|rendering|search|search-ranking|tooltips))\.spec\.ts/;
 
 // The standard Chromium lane is dimension-based instead of repeating every
 // logical test through the full theme/viewport cross-product:
@@ -20,10 +20,10 @@ const webkitPullRequestTestMatch =
 const chromiumDesktopLightTestMatch = /\.spec\.ts/;
 const chromiumStandardTestIgnore = /site-resilience\.spec\.ts/;
 const chromiumDesktopDarkTestMatch =
-  /site-(?:ai-search|consent-ui|content|home-theme|motion|rendering)\.spec\.ts/;
+  /site-(?:consent-ui|content|home-theme|motion|rendering)\.spec\.ts/;
 const chromiumMobileLightTestMatch =
-  /(?:image-preview-(?:core|interactions|generated|viewport)|site-(?:ai-search|archive|consent(?:-contexts)?|content|giscus|home-theme|loading-recovery|motion|navigation|rendering|search|search-ranking|tooltips))\.spec\.ts/;
-const chromiumMobileDarkTestMatch = /site-(?:ai-search|home-theme|motion|rendering)\.spec\.ts/;
+  /(?:image-preview-(?:core|interactions|generated|viewport)|site-(?:archive|consent(?:-contexts)?|content|giscus|home-theme|loading-recovery|motion|navigation|rendering|search|search-ranking|tooltips))\.spec\.ts/;
+const chromiumMobileDarkTestMatch = /site-(?:home-theme|motion|rendering)\.spec\.ts/;
 
 const desktopViewport = { width: 1440, height: 1100 };
 const chromiumDesktop = { ...devices["Desktop Chrome"], viewport: desktopViewport };

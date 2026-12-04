@@ -7,8 +7,6 @@ import tseslint from "typescript-eslint";
 
 const SOURCE_FILES = ["public/pagefind-loader.js", "src/**/*.{astro,js,mjs,ts}"];
 const NODE_FILES = [
-  "api/**/*.ts",
-  "src/server/**/*.ts",
   "*.config.{js,mjs,ts}",
   "astro.config.mjs",
   "lighthouserc.cjs",
@@ -26,8 +24,6 @@ export default defineConfig(
   {
     ignores: [
       ".astro/**",
-      ".generated/**",
-      ".vercel/**",
       "dist/**",
       "node_modules/**",
       "public/pagefind/**",
