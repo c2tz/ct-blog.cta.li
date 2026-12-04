@@ -217,9 +217,13 @@ test("keeps keyboard focus inside search when delayed results replace focused co
   await gotoRoute(page, "/");
   await openSearch(page);
   const dialog = page.locator("md-dialog[data-search-dialog]");
-  const chip = dialog.locator("[data-search-tags] md-filter-chip").first();
+  const firstChip = dialog.locator("[data-search-tags] md-filter-chip").first();
   const input = dialog.getByRole("searchbox");
-  await expect(chip).toBeVisible();
+  await expect(firstChip).toBeVisible();
+  // Relevance can reorder tags when the query changes. Follow the chosen tag,
+  // not whichever chip becomes first after results arrive.
+  const tag = await firstChip.getAttribute("data-search-tag");
+  const chip = dialog.locator(`[data-search-tags] md-filter-chip[data-search-tag="${tag}"]`);
 
   // Move focus during the debounce window, before the pending search replaces
   // its filters. Both actions share one task so slow CI cannot miss the race.

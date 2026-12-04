@@ -790,9 +790,12 @@ for (const withAnswer of [false, true]) {
             const close = host.querySelector("[data-search-close]")!.getBoundingClientRect();
             const input = host.querySelector("[data-search-input]")!.getBoundingClientRect();
             const rem = parseFloat(getComputedStyle(document.documentElement).fontSize);
+            // Native dialogs center within the layout area, excluding a stable
+            // scrollbar gutter on Linux even when innerWidth includes it.
+            const layoutWidth = document.documentElement.getBoundingClientRect().width;
             return Math.max(
-              Math.abs(surface.width - Math.min(50 * rem, window.innerWidth - 2 * rem)),
-              Math.abs(surface.left - (window.innerWidth - surface.width) / 2),
+              Math.abs(surface.width - Math.min(50 * rem, layoutWidth - 2 * rem)),
+              Math.abs(surface.left - (layoutWidth - surface.width) / 2),
               rem - surface.top,
               surface.bottom - (window.innerHeight - rem),
               Math.abs(content.clientWidth - scroller.clientWidth),
