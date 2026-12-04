@@ -31,6 +31,20 @@ const blog = defineCollection({
       description: z.string().trim().min(1).max(BLOG_POST_DESCRIPTION_MAX_LENGTH).optional(),
       listed: z.boolean().default(true),
       ai: z.boolean().default(true),
+      reading: z
+        .union([
+          z.literal(false),
+          z
+            .object({
+              showWordCount: z.boolean().optional(),
+              showTime: z.boolean().optional(),
+              wordsPerMinute: z.number().int().positive().max(1000).optional(),
+              minutes: z.number().int().positive().max(10000).optional(),
+              wordCount: z.number().int().nonnegative().max(10000000).optional(),
+            })
+            .strict(),
+        ])
+        .optional(),
       priority: z.number().int().min(0).max(100).optional(),
       tags: z
         .array(blogTagSchema)

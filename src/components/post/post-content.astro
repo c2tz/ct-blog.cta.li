@@ -1,0 +1,36 @@
+---
+import Prose from "./prose.astro";
+import { getArticleReadingStats, type ArticleReadingOptions } from "@/lib/article-reading.mjs";
+
+interface Props {
+  title: string;
+  headingId: string;
+  reading?: ArticleReadingOptions | false;
+}
+
+const { title, headingId, reading } = Astro.props;
+// Render once: the count includes Markdown, MDX and shortcode text as published.
+const content = await Astro.slots.render("default");
+const stats = getArticleReadingStats(content, reading);
+const wordLabel = stats
+  ? `${new Intl.NumberFormat("fr-FR").format(stats.words)} ${stats.words === 1 ? "mot" : "mots"}`
+  : "";
+---
+
+<header class="post-header">
+  <h1 id={headingId} class="post-title-anchor" data-anchor-reset>
+    <a href={`#${headingId}`} class="heading-link">
+      {title}
+    </a>
+  </h1>
+  {stats && (stats.showWordCount || stats.showTime) && (
+    <p class="post-reading-stats" data-post-reading-stats data-pagefind-ignore>
+      {stats.showWordCount && <span data-post-word-count>{wordLabel}</span>}
+      {stats.showWordCount && stats.showTime && <span aria-hidden="true">·</span>}
+      {stats.showTime && <span data-post-reading-time>Environ {stats.minutes} min de lecture</span>}
+    </p>
+  )}
+</header>
+<Prose>
+  <Fragment set:html={content} />
+</Prose>
