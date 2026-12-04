@@ -53,8 +53,7 @@ export function initSearchAuroras() {
           if (pointer) aurora.Ua(pointer);
           return;
         }
-        // Use the same angle without a timed animation. Pointer moves can update
-        // this frame directly; reduced-motion keeps the frame fixed instead.
+        // Follow the pointer directly without inertia or automatic animation.
         const bounds = button.getBoundingClientRect();
         const angle = pointer
           ? (180 / Math.PI) *
@@ -96,7 +95,7 @@ export function initSearchAuroras() {
       const move = (event) => {
         if (event.pointerType !== "mouse" || !hovering || !available()) return;
         pointer = { clientX: event.clientX, clientY: event.clientY };
-        if (!motionAllowed() && !reducedMotion.matches) showHover();
+        if (!motionAllowed()) showHover();
       };
       const observer = new MutationObserver(sync);
       observer.observe(root, { attributes: true, attributeFilter: ["data-search-loader-armed"] });

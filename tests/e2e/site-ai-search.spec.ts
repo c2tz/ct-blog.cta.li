@@ -312,21 +312,26 @@ test("shows the original halo on hover with motion on or off and respects reduce
     .poll(() => layer.evaluate((element) => element.getAnimations({ subtree: true }).length))
     .toBe(0);
   await expect(layer).toHaveCSS("opacity", "1");
-  const frozen = await layer.evaluate((element) => ({
-    mask: element.style.getPropertyValue("--q9niGe"),
-    gradient: element.style.getPropertyValue("--cqcjz"),
-  }));
-  expect(parseFloat(frozen.mask) + 167).toBeCloseTo(lastExpectedAngle, 3);
-  await page.mouse.move(
-    Math.round(bounds.x + bounds.width * 0.65),
-    Math.round(bounds.y + bounds.height * 0.3),
-  );
-  expect(
-    await layer.evaluate((element) => ({
-      mask: element.style.getPropertyValue("--q9niGe"),
-      gradient: element.style.getPropertyValue("--cqcjz"),
-    })),
-  ).toEqual(frozen);
+  const reducedFrame = () =>
+    layer.evaluate((element) => ({
+      mask: parseFloat(element.style.getPropertyValue("--q9niGe")) + 167,
+      gradient: parseFloat(element.style.getPropertyValue("--cqcjz")) + 142,
+      animations: element.getAnimations({ subtree: true }).length,
+    }));
+  expect((await reducedFrame()).mask).toBeCloseTo(lastExpectedAngle, 3);
+  const clientX = Math.round(bounds.x + bounds.width * 0.65);
+  const clientY = Math.round(bounds.y + bounds.height * 0.3);
+  await page.mouse.move(clientX, clientY);
+  const expectedAngle =
+    (180 / Math.PI) *
+    Math.atan2(
+      (clientY - bounds.y - bounds.height / 2) / 1.5,
+      (clientX - bounds.x - bounds.width / 2) / 4,
+    );
+  const frame = await reducedFrame();
+  expect(frame.mask).toBeCloseTo(expectedAngle, 3);
+  expect(frame.gradient).toBeCloseTo(expectedAngle, 3);
+  expect(frame.animations).toBe(0);
   await page.mouse.move(0, 0);
   await expect(layer).toHaveCSS("opacity", "0");
 });
@@ -640,7 +645,7 @@ test("clears the question with Escape then closes and restores trigger focus", a
     .toBe(true);
 });
 
-test("clears the answer on closing and keeps the halo still with reduced motion", async ({
+test("clears the answer on closing without automatic halo animation in reduced motion", async ({
   page,
 }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
