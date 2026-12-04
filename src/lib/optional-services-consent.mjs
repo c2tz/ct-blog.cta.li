@@ -3,6 +3,7 @@ export const OPTIONAL_SERVICE_IDS = Object.freeze([
   "ipgeo",
   "speed-insights",
   "web-analytics",
+  "blog-ai",
 ]);
 export const OPTIONAL_SERVICES_CONSENT_VERSION = 2;
 
@@ -17,8 +18,8 @@ function normalizeOptionalServices(value) {
 
   const services = {};
   for (const service of OPTIONAL_SERVICE_IDS) {
-    // Existing choices predate Analytics and must never grant it consent.
-    if (service === "web-analytics" && !Object.hasOwn(value, service)) {
+    // Existing choices never grant consent to a service added afterwards.
+    if (["web-analytics", "blog-ai"].includes(service) && !Object.hasOwn(value, service)) {
       services[service] = false;
       continue;
     }
@@ -52,7 +53,11 @@ export function optionalServicesFromLegacyConsent(value) {
     return null;
   }
 
-  return { ...createOptionalServices(value.functionality), "web-analytics": false };
+  return {
+    ...createOptionalServices(value.functionality),
+    "web-analytics": false,
+    "blog-ai": false,
+  };
 }
 
 export function countEnabledOptionalServices(services) {

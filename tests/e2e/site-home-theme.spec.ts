@@ -214,7 +214,8 @@ test("uses upgraded Material Web buttons and the generated color roles", async (
   await waitForNativeEnhancement(page, "[data-theme-switcher]");
   await waitForNativeEnhancement(page, "[data-home-detail-toggle]");
   await expect(page.locator("md-icon-button.site-theme-trigger")).toHaveCount(1);
-  await expect(page.locator("md-icon-button.site-search-trigger-button")).toHaveCount(1);
+  await expect(page.locator("[data-search-open]")).toHaveCount(1);
+  await expect(page.locator("[data-search-open]")).toHaveRole("button");
   await expect(page.locator("md-icon-button.home-detail-trigger")).toHaveCount(1);
   await expect(page.locator("md-filled-button.home-hero-button")).toBeVisible();
   await expect(page.locator("md-filled-tonal-button.home-hero-button")).toBeVisible();
@@ -524,8 +525,12 @@ test("applies and persists the Konachan Material palette across the site", async
   await themeTrigger.click();
   await expect(themeMenu).not.toBeVisible();
   await page.waitForTimeout(50);
-  const searchTrigger = page.locator("md-icon-button.site-search-trigger-button");
+  const searchTrigger = page.locator("[data-search-open]");
   const tooltip = page.locator("[data-site-tooltip-surface]");
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
   await searchTrigger.focus();
   await expectPopoverOpen(tooltip, true);
   await expect

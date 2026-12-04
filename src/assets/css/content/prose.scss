@@ -156,3 +156,16 @@
   background-color: var(--site-mark-bg);
   color: var(--site-mark-text);
 }
+
+.site-math-block {
+  display: flex;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  margin-block: 1.5rem;
+  overflow-x: auto;
+}
+
+.site-math-block > math {
+  flex-shrink: 0;
+  margin-inline: auto;
+}

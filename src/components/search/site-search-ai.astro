@@ -1,0 +1,56 @@
+---
+import { BLOG_AI_MODEL } from "@/lib/blog-ai-model.mjs";
+
+interface Props {
+  idPrefix: string;
+}
+
+const { idPrefix } = Astro.props;
+const panelId = `${idPrefix}-ai`;
+const statusId = `${panelId}-status`;
+---
+
+<section
+  id={panelId}
+  class="site-search-ai"
+  aria-labelledby={`${panelId}-title`}
+  data-search-ai
+  hidden
+>
+  <h3 id={`${panelId}-title`} class="site-search-ai-heading">
+    <img
+      class="site-search-ai-logo"
+      src="/brands/openai-blossom-black.svg"
+      width="32"
+      height="32"
+      alt="OpenAI"
+    />
+    {BLOG_AI_MODEL.label}
+  </h3>
+  <p class="site-search-ai-note">
+    Réponse générée par IA : vérifiez les articles cités et croisez les sources.
+  </p>
+  <div class="site-search-ai-status-row">
+    <p
+      id={statusId}
+      class="site-search-ai-status"
+      role="status"
+      aria-live="polite"
+      data-ai-status
+    ></p>
+    <md-text-button class="site-search-ai-retry" type="button" data-ai-retry hidden>
+      Réessayer
+    </md-text-button>
+  </div>
+  <div class="site-search-ai-answer" data-ai-result hidden>
+    <p class="site-search-ai-answer-text" data-ai-answer></p>
+    <nav aria-label="Source(s)" data-ai-sources-section hidden>
+      <p class="site-search-ai-sources-label">Source(s)</p>
+      <md-chip-set
+        class="site-search-ai-sources"
+        aria-label="Articles cités"
+        data-ai-sources
+      ></md-chip-set>
+    </nav>
+  </div>
+</section>

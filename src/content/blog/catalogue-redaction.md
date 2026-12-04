@@ -2,6 +2,7 @@
 title: "Catalogue pour écrire un article en Markdown"
 description: "Des exemples à copier et leur rendu : encadrés, boutons, icônes, onglets, infobulles, tableaux interactifs et code."
 listed: false
+ai: false
 tags:
   - documentation
 ---

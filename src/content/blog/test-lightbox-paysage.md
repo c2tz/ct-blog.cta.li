@@ -2,6 +2,7 @@
 title: "Un lac à l’aube — test de la lightbox"
 description: "Un paysage généré par IA pour essayer l’aperçu des images, ses informations et sa navigation au clavier."
 listed: false
+ai: false
 tags:
   - test
 ---
