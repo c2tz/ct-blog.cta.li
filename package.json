@@ -67,7 +67,7 @@
     "@mux/mux-player": "3.14.1",
     "@vercel/analytics": "^2.0.1",
     "@vercel/firewall": "^1.2.6",
-    "@vercel/speed-insights": "^2.1.0",
+    "@vercel/speed-insights": "^2.1.1",
     "ai": "^7.0.187",
     "astro": "^7.4.13",
     "fonteditor-core": "^2.6.3",
