@@ -635,7 +635,7 @@ test("keeps all required check names aligned and every external action pinned by
   assert.doesNotMatch(verifyWorkflow, /\bcontinue-on-error\s*:/);
   assert.equal(
     packageJson.scripts["build:test"],
-    "SITE_TEST_FIXTURES=1 LANDING_ASSETS_SOURCE_DIR=tests/fixtures/landing-assets pnpm build",
+    `BLOG_AI_ENABLED=\${BLOG_AI_ENABLED:-true} SITE_TEST_FIXTURES=1 LANDING_ASSETS_SOURCE_DIR=tests/fixtures/landing-assets pnpm build`,
   );
   assert.match(
     packageJson.scripts["verify:quality:static"],
@@ -668,7 +668,7 @@ test("keeps all required check names aligned and every external action pinned by
   assert.match(auditJob, /path: reports\/dependency-audit\.\*/);
   assert.match(
     readFileSync(".github/workflows/nightly-browser-qa.yml", "utf8"),
-    /name: Build production output with test routes[^\n]*\n\s+env:\n\s+SITE_TEST_FIXTURES: "1"\n\s+run: pnpm build/,
+    /name: Build production output with test routes[^\n]*\n\s+env:\n\s+SITE_TEST_FIXTURES: "1"\n\s+BLOG_AI_ENABLED: "true"\n\s+run: pnpm build/,
     "nightly QA must build the archive fixtures before reusing the output for browser tests",
   );
 

@@ -3,29 +3,78 @@ import SiteSearchPanel from "./site-search-panel.astro";
 import "@/assets/css/components/site-search-trigger.scss";
 
 const dialogId = "site-search-dialog";
+const blogAiEnabled = process.env.BLOG_AI_ENABLED === "true";
 ---
 
-<div class="site-search-trigger" data-site-search-trigger>
-  <md-icon-button
-    type="button"
-    class="site-search-trigger-button"
-    data-tooltip="Rechercher"
-    data-tooltip-suppress-expanded
-    aria-label="Rechercher"
-    aria-keyshortcuts="Control+K Meta+K"
-    aria-haspopup="dialog"
-    aria-controls={dialogId}
-    data-search-open
-  >
-    <md-icon aria-hidden="true" data-search-open-icon>&#xE8B6;</md-icon>
-    <md-circular-progress
-      class="site-search-trigger-progress"
-      indeterminate
-      four-color
-      aria-hidden="true"
-      data-search-open-progress
-      hidden></md-circular-progress>
-  </md-icon-button>
+<div
+  class="site-search-trigger"
+  data-site-search-trigger
+  data-search-ai-enabled={blogAiEnabled ? "true" : undefined}
+>
+  <span class="site-search-trigger-halo">
+    <button
+      id="site-search-open"
+      type="button"
+      class="site-search-trigger-button plR5qb"
+      data-tooltip="Rechercher"
+      data-tooltip-suppress-expanded
+      aria-keyshortcuts="Control+K Meta+K"
+      aria-haspopup="dialog"
+      aria-controls={dialogId}
+      data-search-open
+      disabled
+    >
+      {blogAiEnabled && (
+        <div class="CcxW7b BznTFe site-search-aurora" aria-hidden="true">
+          <div class="fZhNMe">
+            <div class="WkMYIb">
+              <div class="eruMcc">
+                <div class="Tdahud">
+                  <div class="tgPjse"></div>
+                </div>
+              </div>
+              <div class="eruMcc eOuHwe">
+                <div class="Tdahud">
+                  <div class="tgPjse"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+      <div class="bvUkz"></div>
+      <md-ripple class="site-search-material-ripple" for="site-search-open" disabled></md-ripple>
+      <md-focus-ring class="site-search-material-focus" for="site-search-open"></md-focus-ring>
+      <div class="u4Uk3c">
+        <span class="PD3zdc L0nkUd z1asCe" data-search-open-icon>
+          <md-icon class="site-search-trigger-icon-search" aria-hidden="true">
+            &#xE8B6;
+          </md-icon>
+          {blogAiEnabled && (
+            <svg
+              class="site-search-trigger-icon-ai"
+              focusable="false"
+              aria-hidden="true"
+              xmlns="http://www.w3.org/2000/svg"
+              viewBox="0 -960 960 960"
+            >
+              <path d="M740-560q-6,0-8-6q-16-61-60.5-105.5T566-732q-6-2-6-8q0-7 6-8q61-16 105.5-60.5T732-914q2-6 8-6q7,0 8,6q17,61 61,105.5T914-748q6,1 6,8q0,6-6,8q-61,16-105.5,60.5T748-566q-1,6-8,6Zm16,412L534-370q-34,25-73,37.5T380-320q-109,0-184.5-75.5T120-580t75.5-184.5T380-840q29,0 57,6.5T491-815l-40,70q-17-8-35-11.5T380-760q-75,0-127.5,52.5T200-580t52.5,127.5T380-400q69,0 120-45.5T559-560h80q-3,36-15,70.5T590-426L812-204q11,11 11,28t-11,28q-11,11-28,11t-28-11Z"></path>
+            </svg>
+          )}
+        </span>
+        <md-circular-progress
+          class="site-search-trigger-progress"
+          indeterminate
+          four-color
+          aria-hidden="true"
+          data-search-open-progress
+          hidden
+        ></md-circular-progress>
+        <span class="sr-only site-search-trigger-label-search">Rechercher</span>
+        {blogAiEnabled && <span class="lTxWLe site-search-trigger-label-ai">Mode IA</span>}
+      </div>
+    </button>
+  </span>
   <span class="sr-only" role="status" data-search-open-status></span>
 
   <md-dialog id={dialogId} class="site-search-dialog" aria-label="Recherche" data-search-dialog>

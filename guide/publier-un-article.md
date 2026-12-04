@@ -44,6 +44,7 @@ Le frontmatter est le bloc situé entre les deux lignes `---`.
 | `title`       | Oui                    | Titre de 1 à 160 caractères, affiché comme H1 par la page           |
 | `description` | Pour un article listé  | Résumé de 1 à 320 caractères utilisé dans les listes et métadonnées |
 | `listed`      | À écrire explicitement | `false` pour un brouillon, `true` pour publier                      |
+| `ai`          | Non                    | `false` pour exclure l’article du Mode IA, sans le masquer du blog  |
 | `tags`        | Non                    | Jusqu'à 12 tags uniques et sans espace                              |
 | `priority`    | Non                    | Entier de 0 à 100 utilisé comme métadonnée de recherche             |
 
@@ -67,6 +68,9 @@ Le contenu de l'article commence ici.
 
 N'ajoutez pas un titre Markdown `#` identique au titre. Astro produit déjà le H1 à partir de
 `title`. Le corps de l'article commence normalement avec un titre de niveau 2, écrit `##`.
+
+Le [Mode IA](mode-ia.md) ignore toujours les articles `listed: false`. Ajoutez `ai: false` aux
+démonstrations ou aux articles publiés qui ne doivent pas servir de source à l’IA.
 
 À partir de quatre titres `##` ou `###`, le site ajoute automatiquement un sommaire après
 l’introduction, juste avant la première section. Il est visible en mode détaillé et masqué en
@@ -130,6 +134,29 @@ Cette page est non listée afin de garder la documentation hors des listes d’a
 
 La [référence des shortcodes](../src/content/blog/hugo-material-shortcodes.md) rassemble aussi
 les douze types d’encadrés et un exemple combinant plusieurs composants.
+
+### Formules LaTeX
+
+Les articles Markdown et MDX acceptent les formules mathématiques LaTeX. Utilisez deux signes
+`$` de chaque côté, même dans une phrase :
+
+```md
+L’énergie s’écrit $$E = mc^2$$.
+
+$$
+\frac{\partial f}{\partial t} + \mathbf{v}\cdot\nabla f = 0
+$$
+```
+
+Pour une formule séparée, placez les délimiteurs `$$` seuls sur leur ligne. Les simples `$`
+restent du texte, notamment pour les prix ; les exemples dans des blocs de code restent du code.
+Les formules sont converties au build en MathML natif, sans JavaScript ni police KaTeX côté lecteur.
+Les formules larges défilent horizontalement dans leur cadre, également accessible au clavier.
+Le Mode IA reçoit leur source LaTeX une seule fois.
+
+Ce support couvre les [commandes mathématiques prises en charge par KaTeX](https://katex.org/docs/supported.html),
+pas les documents `.tex` complets, leurs préambules ou leurs packages. Une commande inconnue ou une
+formule invalide fait échouer le build pour permettre sa correction avant publication.
 
 ## 4. Ajouter une image
 

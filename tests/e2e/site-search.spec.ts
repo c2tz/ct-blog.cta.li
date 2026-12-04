@@ -1,18 +1,14 @@
-import {
-  expect,
-  test,
-  gotoRoute,
-  openMaterialSelect,
-  waitForNativeEnhancement,
-} from "./site-fixture";
+import { expect, test, gotoRoute, waitForNativeEnhancement } from "./site-fixture";
 import type { Page } from "@playwright/test";
+import { useClassicSearch } from "./site-search-helpers";
 import sharp from "sharp";
 
 const searchTriggerSelector = "[data-site-search-trigger]";
 
 async function warmSearch(page: Page) {
   const trigger = page.locator(searchTriggerSelector);
-  const openButton = page.getByRole("button", { name: "Rechercher" });
+  const openButton = page.locator("[data-search-open]");
+  await expect(trigger).toHaveAttribute("data-search-loader-armed", "true");
 
   await expect(trigger).not.toHaveAttribute("data-search-enhanced", "true");
   await openButton.focus();
@@ -23,8 +19,9 @@ async function warmSearch(page: Page) {
 
 async function openSearch(page: Page) {
   const trigger = page.locator(searchTriggerSelector);
-  const openButton = page.getByRole("button", { name: "Rechercher" });
-  const dialog = page.getByRole("dialog", { name: "Recherche" });
+  const openButton = page.locator("[data-search-open]");
+  const dialog = page.locator("[data-search-dialog]");
+  await expect(trigger).toHaveAttribute("data-search-loader-armed", "true");
 
   await expect(trigger).not.toHaveAttribute("data-search-enhanced", "true");
   // Dispatch without pointer movement so pointerenter cannot prewarm the chunk.
@@ -36,6 +33,7 @@ async function openSearch(page: Page) {
   // very fast WebKit test cannot click a still-inert select inside the dialog.
   await expect(openButton).toBeEnabled();
   await expect(openButton).not.toHaveAttribute("aria-busy", "true");
+  await useClassicSearch(dialog);
 
   return { dialog, openButton, trigger };
 }
@@ -45,41 +43,6 @@ async function enableDetailedView(page: Page) {
   await page.locator("md-icon-button.home-detail-trigger").click();
   await expect(page.locator("html")).toHaveAttribute("data-home-detail-view", "true");
 }
-
-test("preserves a sort control focused as the search dialog finishes opening", async ({ page }) => {
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await gotoRoute(page, "/");
-  await enableDetailedView(page);
-  await page.locator(".site-motion-trigger").click();
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
-  await warmSearch(page);
-  const dialog = page.locator("[data-search-dialog]");
-  const sort = dialog.locator("[data-sort-select]");
-
-  await dialog.evaluate((element) => {
-    element.addEventListener(
-      "opened",
-      () => element.querySelector<HTMLElement>("[data-sort-select]")!.focus(),
-      { once: true },
-    );
-  });
-  await page.locator("[data-search-open]").click();
-  await expect(dialog).toHaveJSProperty("open", true);
-  await expect(page.locator("[data-search-open]")).toBeEnabled();
-  // Allow the opening sequence's deferred work to run before checking that it
-  // has not stolen a user's choice of control at the end of the animation.
-  await page.evaluate(
-    () =>
-      new Promise<void>((resolve) => {
-        requestAnimationFrame(() =>
-          requestAnimationFrame(() => requestAnimationFrame(() => resolve())),
-        );
-      }),
-  );
-  await expect.poll(() => sort.evaluate((element) => element.matches(":focus-within"))).toBe(true);
-  await openMaterialSelect(sort);
-  await expect(sort).toHaveJSProperty("open", true);
-});
 
 test("dims scroll-to-top beneath the search scrim and restores it after closing", async ({
   page,
@@ -130,58 +93,30 @@ test("dims scroll-to-top beneath the search scrim and restores it after closing"
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
 });
 
-test("only offers sorting in detailed mode and preserves the search when switching modes", async ({
-  page,
-}) => {
+test("keeps search and tags when switching between simple and detailed mode", async ({ page }) => {
   await gotoRoute(page, "/");
   await waitForNativeEnhancement(page, "[data-home-detail-toggle]");
-  const { openButton } = await openSearch(page);
-  const dialog = page.locator("[data-search-dialog]");
-  const sortSelect = dialog.locator("[data-sort-select]");
+  const { openButton, dialog } = await openSearch(page);
   const query = dialog.getByRole("searchbox", { name: "Mot-clé, titre ou contenu" });
-  await expect(sortSelect).toBeHidden();
-  await expect(dialog.locator(".site-search-panel-divider")).toBeHidden();
-  const queryFillsBar = await dialog.locator(".site-search-panel-field").evaluate((element) => {
-    const bar = element.getBoundingClientRect();
-    const field = element.querySelector(".site-search-panel-query")!.getBoundingClientRect();
-    return Math.abs(bar.width - field.width) <= 1;
-  });
-  expect(queryFillsBar).toBe(true);
-  await query.fill("MDX");
+  await query.fill("Bienvenue");
   const tag = dialog.locator("md-filter-chip").first();
   await tag.click();
   await expect(tag).toHaveJSProperty("selected", true);
-
-  await page.getByRole("button", { name: "Fermer la recherche" }).click();
-  await enableDetailedView(page);
-  await openButton.click();
-  await expect(sortSelect).toBeVisible();
-  await expect(sortSelect).toHaveJSProperty("value", "relevance");
-  await expect(query).toHaveValue("MDX");
-  await expect(tag).toHaveJSProperty("selected", true);
-  await openMaterialSelect(sortSelect);
-  await sortSelect.locator('md-select-option[value="title-asc"]').click();
-  await expect(sortSelect).toHaveJSProperty("value", "title-asc");
-
-  await page.getByRole("button", { name: "Fermer la recherche" }).click();
-  await page.locator("md-icon-button.home-detail-trigger").click();
-  await openButton.click();
-  await expect(sortSelect).toBeHidden();
-  await expect(query).toHaveValue("MDX");
-  await expect(tag).toHaveJSProperty("selected", true);
-  await page.getByRole("button", { name: "Fermer la recherche" }).click();
-  await enableDetailedView(page);
-  await openButton.click();
-  await expect(sortSelect).toHaveJSProperty("value", "relevance");
-
-  // Also cover a preference update while the modal and its popover are open.
-  await openMaterialSelect(sortSelect);
-  await page.locator("md-icon-button.home-detail-trigger").dispatchEvent("click");
-  await expect(sortSelect).toBeHidden();
-  await expect(sortSelect).toHaveJSProperty("open", false);
-  await expect(query).toBeFocused();
-  await expect(query).toHaveValue("MDX");
-  await expect(tag).toHaveJSProperty("selected", true);
+  for (const detailed of [true, false]) {
+    await page.getByRole("button", { name: "Fermer la recherche" }).click();
+    await page.locator(".home-detail-trigger").click();
+    if (detailed) {
+      await expect(page.locator("html")).toHaveAttribute("data-home-detail-view", "true");
+    } else {
+      await expect(page.locator("html")).not.toHaveAttribute("data-home-detail-view", "true");
+    }
+    await openButton.click();
+    await expect(openButton).toBeEnabled();
+    await expect(query).toHaveValue("Bienvenue");
+    await expect(tag).toBeVisible();
+    await expect(tag).toHaveJSProperty("selected", true);
+    await expect(dialog.getByRole("combobox")).toHaveCount(0);
+  }
 });
 
 test("shows the official four-color progress while the search dialog opens slowly", async ({
@@ -282,9 +217,13 @@ test("keeps keyboard focus inside search when delayed results replace focused co
   await gotoRoute(page, "/");
   await openSearch(page);
   const dialog = page.locator("md-dialog[data-search-dialog]");
-  const chip = dialog.locator("[data-search-tags] md-filter-chip").first();
+  const firstChip = dialog.locator("[data-search-tags] md-filter-chip").first();
   const input = dialog.getByRole("searchbox");
-  await expect(chip).toBeVisible();
+  await expect(firstChip).toBeVisible();
+  // Relevance can reorder tags when the query changes. Follow the chosen tag,
+  // not whichever chip becomes first after results arrive.
+  const tag = await firstChip.getAttribute("data-search-tag");
+  const chip = dialog.locator(`[data-search-tags] md-filter-chip[data-search-tag="${tag}"]`);
 
   // Move focus during the debounce window, before the pending search replaces
   // its filters. Both actions share one task so slow CI cannot miss the race.
@@ -329,18 +268,8 @@ test("searches through the Material Web text field", async ({ page }) => {
   await expect
     .poll(() => searchDialog.evaluate((element) => Boolean(element.shadowRoot)))
     .toBe(true);
-  await expect
-    .poll(() =>
-      page.evaluate(() => ({
-        scrim: getComputedStyle(
-          document
-            .querySelector("md-dialog.site-search-dialog")
-            ?.shadowRoot?.querySelector(".scrim") as Element,
-        ).zIndex,
-        trigger: getComputedStyle(document.querySelector(".site-search-trigger") as Element).zIndex,
-      })),
-    )
-    .toEqual({ scrim: "1", trigger: "2" });
+  await expect(searchDialog.locator(".scrim")).toHaveCSS("z-index", "1");
+  await expect(page.locator(".site-search-trigger")).toHaveCSS("z-index", "10001");
   const searchInput = searchDialog.getByRole("searchbox", {
     name: "Mot-clé, titre ou contenu",
   });
@@ -377,177 +306,12 @@ test("searches through the Material Web text field", async ({ page }) => {
   await expect(excerpt).not.toHaveText(/^\s*\./);
 });
 
-test("keeps the official Material filled select and its complete sort menu", async ({ page }) => {
-  await gotoRoute(page, "/");
-  await enableDetailedView(page);
-  await openSearch(page);
-  const searchDialog = page.locator("md-dialog.site-search-dialog[open]");
-  await expect(searchDialog).toHaveCount(1);
-
-  const sortSelect = searchDialog.locator("[data-sort-select]");
-  await expect(searchDialog.locator("[data-search-input]")).toHaveAttribute("id", /-query$/);
-  await expect(searchDialog.locator("[data-search-input]")).toHaveAttribute("name", "query");
-  await expect(sortSelect).toHaveAttribute("id", /-sort$/);
-  await expect(sortSelect).toHaveAttribute("name", "sort");
-  await expect(sortSelect).toHaveJSProperty("localName", "md-filled-select");
-  await expect(sortSelect.locator(".site-material-select-arrow svg")).toBeVisible();
-  await expect.poll(() => sortSelect.evaluate((select) => Boolean(select.shadowRoot))).toBe(true);
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLInputElement).value))
-    .toBe("relevance");
-  await expect
-    .poll(() => sortSelect.evaluate((select) => getComputedStyle(select).minWidth))
-    .toBe(test.info().project.name.includes("mobile") ? "0px" : "192px");
-  await sortSelect.evaluate((select) => {
-    const menu = select.shadowRoot!.querySelector("md-menu") as HTMLElement;
-    // Loading filters/fonts or keyboard scrolling can legitimately reposition
-    // an open menu. Assert its complete first paint here; resize tracking has
-    // its own lifecycle regression below.
-    select.addEventListener(
-      "opening",
-      () => {
-        requestAnimationFrame(() => {
-          const height = menu.shadowRoot!.querySelector(".menu")!.getBoundingClientRect().height;
-          select.setAttribute("data-test-opening-height", String(height));
-          const rowsVisible = Array.from(select.children).every(
-            (option) => getComputedStyle(option).opacity === "1",
-          );
-          select.setAttribute("data-test-opening-rows-visible", String(rowsVisible));
-        });
-      },
-      { once: true },
-    );
-  });
-  await openMaterialSelect(sortSelect);
-
-  const sortOptions = sortSelect.locator("md-select-option");
-  await expect(sortOptions).toHaveCount(3);
-  const optionsHeight = await sortOptions.evaluateAll((options) =>
-    options.reduce((height, option) => height + option.getBoundingClientRect().height, 0),
-  );
-  await expect
-    .poll(async () => Number(await sortSelect.getAttribute("data-test-opening-height")))
-    .toBeGreaterThanOrEqual(optionsHeight);
-  await expect(sortSelect).toHaveAttribute("data-test-opening-rows-visible", "true");
-
-  const relevanceOption = sortSelect.locator('md-select-option[value="relevance"]');
-  const newestOption = sortSelect.locator('md-select-option[value="created-desc"]');
-  const nameOption = sortSelect.locator('md-select-option[value="title-asc"]');
-  await expect(relevanceOption).toBeVisible();
-  await expect(relevanceOption).toHaveJSProperty("localName", "md-select-option");
-  await expect(relevanceOption).toHaveJSProperty("selected", true);
-  await expect(newestOption).toHaveJSProperty("selected", false);
-  await expect(nameOption).toHaveJSProperty("selected", false);
-  await expect(relevanceOption.getByRole("option")).toHaveAttribute("aria-selected", "true");
-  await expect(newestOption.getByRole("option")).not.toHaveAttribute("aria-selected", "true");
-  await expect(sortSelect).toHaveCSS(
-    "--md-filled-select-text-field-focus-active-indicator-height",
-    "0px",
-  );
-  await expect(relevanceOption.getByRole("option")).not.toHaveCSS(
-    "background-color",
-    "rgba(0, 0, 0, 0)",
-  );
-
-  await page.keyboard.press("Escape");
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLElement & { open: boolean }).open))
-    .toBe(false);
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLElement & { value: string }).value))
-    .toBe("relevance");
-  await expect
-    .poll(() => sortSelect.evaluate((select) => select.matches(":focus-within")))
-    .toBe(true);
-  await expect(sortSelect).not.toHaveAttribute("data-menu-open", "");
-  await expect(sortSelect.getByRole("combobox")).toHaveCSS("outline-width", "2px");
-  await openMaterialSelect(sortSelect);
-  await expect(relevanceOption).toBeVisible();
-  await expect
-    .poll(() => relevanceOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await expect
-    .poll(() =>
-      relevanceOption.evaluate((element) => {
-        const focusRing = element.shadowRoot?.querySelector("md-focus-ring");
-        return focusRing ? getComputedStyle(focusRing).display : "missing";
-      }),
-    )
-    .toBe("flex");
-  await expect(nameOption).toBeVisible();
-  await expect
-    .poll(() =>
-      nameOption.evaluate((option) => {
-        const rect = option.getBoundingClientRect();
-        const hit = document.elementFromPoint(
-          rect.left + rect.width / 2,
-          rect.top + rect.height / 2,
-        );
-
-        return (
-          hit === option || option.contains(hit) || hit?.closest("md-select-option") === option
-        );
-      }),
-    )
-    .toBe(true);
-
-  await page.keyboard.press("ArrowDown");
-  await page.keyboard.press("ArrowDown");
-  await expect
-    .poll(() => nameOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await page.keyboard.press("ArrowDown");
-  await expect
-    .poll(() => nameOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await page.keyboard.press("ArrowUp");
-  await expect
-    .poll(() => newestOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await page.keyboard.press("Home");
-  await expect
-    .poll(() => relevanceOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await page.keyboard.press("End");
-  await expect
-    .poll(() => nameOption.evaluate((element) => element.matches(":focus-within")))
-    .toBe(true);
-  await page.keyboard.press("Enter");
-
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLElement & { value: string }).value))
-    .toBe("title-asc");
-  await expect
-    .poll(() =>
-      nameOption.evaluate((option) => (option as HTMLElement & { selected: boolean }).selected),
-    )
-    .toBe(true);
-  await expect(nameOption).toBeHidden();
-  await expect
-    .poll(() => sortSelect.evaluate((select) => select.matches(":focus-within")))
-    .toBe(true);
-
-  const newestLabelFits = await sortSelect.evaluate(async (select) => {
-    const control = select as HTMLElement & { updateComplete: Promise<unknown>; value: string };
-    control.value = "created-desc";
-    await control.updateComplete;
-    const label = control.shadowRoot?.querySelector<HTMLElement>("#label");
-    return Boolean(label && label.scrollWidth <= label.clientWidth);
-  });
-  expect(newestLabelFits).toBe(true);
-});
-
 test("never exposes the internal Pagefind placeholder", async ({ page }) => {
   await gotoRoute(page, "/");
   await enableDetailedView(page);
   await openSearch(page);
   const dialog = page.locator("md-dialog.site-search-dialog[open]");
-  const sortSelect = dialog.locator("[data-sort-select]");
-  await sortSelect.evaluate((select) => {
-    const control = select as HTMLElement & { value: string };
-    control.value = "created-desc";
-    control.dispatchEvent(new Event("change", { bubbles: true }));
-  });
+  await dialog.locator("[data-search-tags] md-filter-chip").first().click();
 
   await expect(dialog.locator("[data-search-status]")).toHaveText(/résultat|Aucun article trouvé/);
   const placeholderLinks = dialog.locator('a[href^="/posts/pagefind-index-placeholder"]');
@@ -627,185 +391,6 @@ test("renders only safe Pagefind markup and same-origin result links", async ({ 
       ),
     )
     .toBe(false);
-});
-
-test("reconnects the desktop sort after a closed compact resize without console warnings", async ({
-  page,
-}) => {
-  test.skip(test.info().project.name.includes("mobile"), "This exercises a desktop resize.");
-
-  await page.setViewportSize({ width: 700, height: 720 });
-  await gotoRoute(page, "/");
-  await enableDetailedView(page);
-  await openSearch(page);
-  const dialog = page.locator("[data-search-dialog]");
-  const sortSelect = page.locator("[data-search-dialog] [data-sort-select]");
-  await expect(sortSelect).toBeVisible();
-
-  await page.getByRole("button", { name: "Fermer la recherche" }).click();
-  await expect(dialog).toBeHidden();
-
-  await page.setViewportSize({ width: 900, height: 720 });
-  await page.getByRole("button", { name: "Rechercher" }).dispatchEvent("click");
-  await expect(dialog).toBeVisible();
-  await expect(page.getByRole("button", { name: "Rechercher" })).toBeEnabled();
-  await expect(sortSelect).toBeVisible();
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLInputElement).value))
-    .toBe("relevance");
-});
-
-test("keeps the search sort menu anchored while the zoomed dialog scrolls", async ({ page }) => {
-  test.skip(test.info().project.name.includes("mobile"), "This exercises a desktop resize.");
-  await page.setViewportSize({ width: 1000, height: 420 });
-  await gotoRoute(page, "/");
-  await enableDetailedView(page);
-  await openSearch(page);
-
-  const searchDialog = page.locator("md-dialog.site-search-dialog[open]");
-  await searchDialog.getByRole("searchbox", { name: "Mot-clé, titre ou contenu" }).fill("MDX");
-
-  const sortSelect = searchDialog.locator("[data-sort-select]");
-  await openMaterialSelect(sortSelect);
-  await expect(sortSelect.locator('md-select-option[value="relevance"]')).toBeVisible();
-
-  const scrollerState = await searchDialog.evaluate((dialog) => {
-    const scroller = dialog.shadowRoot?.querySelector(".scroller");
-    return {
-      clientHeight: scroller?.clientHeight ?? 0,
-      scrollHeight: scroller?.scrollHeight ?? 0,
-    };
-  });
-  expect(scrollerState.scrollHeight).toBeGreaterThanOrEqual(scrollerState.clientHeight);
-
-  await searchDialog.evaluate((dialog) => {
-    const scroller = dialog.shadowRoot?.querySelector(".scroller");
-    if (scroller) scroller.scrollTop = 80;
-  });
-
-  await expect
-    .poll(() =>
-      sortSelect.evaluate((select) => {
-        const menuSurface = select.shadowRoot
-          ?.querySelector("md-menu")
-          ?.shadowRoot?.querySelector(".menu");
-        if (!menuSurface) return Number.POSITIVE_INFINITY;
-        return Math.abs(
-          menuSurface.getBoundingClientRect().top - select.getBoundingClientRect().bottom,
-        );
-      }),
-    )
-    .toBeLessThanOrEqual(1);
-  await expect
-    .poll(() => sortSelect.evaluate((select) => (select as HTMLElement & { open: boolean }).open))
-    .toBe(true);
-
-  await page.keyboard.press("ArrowDown");
-  await expect
-    .poll(() =>
-      sortSelect
-        .locator('md-select-option[value="created-desc"]')
-        .evaluate((option) => option.matches(":focus-within")),
-    )
-    .toBe(true);
-});
-
-test("restores the complete search sort menu after browser dezoom", async ({ page }) => {
-  test.skip(test.info().project.name.includes("mobile"), "This exercises a desktop resize.");
-  await page.setViewportSize({ width: 1000, height: 300 });
-  await gotoRoute(page, "/");
-  await enableDetailedView(page);
-  await openSearch(page);
-
-  const searchDialog = page.locator("md-dialog.site-search-dialog[open]");
-  const sortSelect = searchDialog.locator("[data-sort-select]");
-  await openMaterialSelect(sortSelect);
-  const titleOption = sortSelect.locator('md-select-option[value="title-asc"]');
-
-  const readMenuSize = () =>
-    sortSelect.evaluate((select) => {
-      const menu = select.shadowRoot?.querySelector("md-menu");
-      const surface = menu?.shadowRoot?.querySelector(".menu");
-      const items = menu?.shadowRoot?.querySelector(".items");
-      return {
-        clientHeight: items?.clientHeight ?? 0,
-        inlineHeight: surface instanceof HTMLElement ? surface.style.height : "missing",
-        open: Boolean((menu as (Element & { open?: boolean }) | null)?.open),
-        scrollHeight: items?.scrollHeight ?? 0,
-      };
-    });
-
-  await expect.poll(async () => (await readMenuSize()).open).toBe(true);
-  await expect
-    .poll(async () => {
-      const size = await readMenuSize();
-      return size.scrollHeight - size.clientHeight;
-    })
-    .toBeGreaterThan(0);
-
-  await page.setViewportSize({ width: 1000, height: 800 });
-
-  await expect
-    .poll(async () => {
-      const size = await readMenuSize();
-      return {
-        fullyExpanded: size.clientHeight === size.scrollHeight,
-        inlineHeight: size.inlineHeight,
-        open: size.open,
-      };
-    })
-    .toEqual({ fullyExpanded: true, inlineHeight: "", open: true });
-  await expect(titleOption).toBeVisible();
-
-  await sortSelect.evaluate((select) => {
-    const menu = select.shadowRoot?.querySelector("md-menu") as
-      (HTMLElement & { reposition(): void }) | null;
-    if (!menu || !window.visualViewport) return;
-
-    const reposition = menu.reposition.bind(menu);
-    select.setAttribute("data-test-visual-viewport-repositions", "0");
-    menu.reposition = () => {
-      const count = Number(select.getAttribute("data-test-visual-viewport-repositions") ?? "0");
-      select.setAttribute("data-test-visual-viewport-repositions", String(count + 1));
-      reposition();
-    };
-    window.visualViewport.dispatchEvent(new Event("resize"));
-  });
-  await expect
-    .poll(() =>
-      sortSelect.evaluate((select) =>
-        Number(select.getAttribute("data-test-visual-viewport-repositions") ?? "0"),
-      ),
-    )
-    .toBeGreaterThan(0);
-
-  await page.keyboard.press("End");
-  await expect
-    .poll(() => titleOption.evaluate((option) => option.matches(":focus-within")))
-    .toBe(true);
-
-  await sortSelect.evaluate((select) => {
-    select.addEventListener("closed", () => select.setAttribute("data-test-menu-closed", "true"), {
-      once: true,
-    });
-  });
-  await page.keyboard.press("Escape");
-  await expect(sortSelect).toHaveAttribute("data-test-menu-closed", "true");
-  const repositionsAfterClose = await sortSelect.getAttribute(
-    "data-test-visual-viewport-repositions",
-  );
-  await sortSelect.evaluate(async () => {
-    // Visual-viewport changes must not reposition a menu after `closed`.
-    // Use two frames to flush any incorrectly scheduled reposition callback.
-    window.visualViewport!.dispatchEvent(new Event("resize"));
-    await new Promise<void>((resolve) => {
-      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
-    });
-  });
-  await expect(sortSelect).toHaveAttribute(
-    "data-test-visual-viewport-repositions",
-    repositionsAfterClose!,
-  );
 });
 
 test("delays and aggregates the linear search progress indicator", async ({ page }) => {

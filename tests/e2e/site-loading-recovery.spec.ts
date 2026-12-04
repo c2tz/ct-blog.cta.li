@@ -2,6 +2,7 @@ import { expect, test as base, type Page } from "@playwright/test";
 import { seedLocalPreferences } from "./shared-fixture-helpers";
 import { observePageRuntime } from "./runtime-observer";
 import { gotoRoute, waitForAppReady } from "./site-fixture";
+import { useClassicSearch } from "./site-search-helpers";
 
 // These scenarios deliberately return HTTP 503. Keep all other runtime failures fatal.
 const test = base.extend({
@@ -15,12 +16,19 @@ const test = base.extend({
 });
 
 async function openSearch(page: Page) {
-  const button = page.getByRole("button", { name: "Rechercher", exact: true });
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
+  const button = page.locator("[data-search-open]");
   await button.dispatchEvent("click");
-  const dialog = page.getByRole("dialog", { name: "Recherche", exact: true });
-  await expect(dialog).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Recherche", exact: true })).toBeVisible();
+  // The accessible dialog lives in Material's shadow root; the panel is slotted
+  // under the host, so descendant queries must start from that host.
+  const dialog = page.locator("md-dialog.site-search-dialog[open]");
   await expect(button).toBeEnabled();
-  return page.locator("md-dialog.site-search-dialog[open]");
+  await useClassicSearch(dialog);
+  return dialog;
 }
 
 for (const path of ["/pagefind-loader.js", "/pagefind/pagefind.js"]) {
@@ -63,7 +71,11 @@ test("offers an explicit reload after the search controls fail to load", async (
   });
   await gotoRoute(page, "/");
   await waitForAppReady(page);
-  await page.getByRole("button", { name: "Rechercher", exact: true }).focus();
+  await expect(page.locator("[data-site-search-trigger]")).toHaveAttribute(
+    "data-search-loader-armed",
+    "true",
+  );
+  await page.locator("[data-search-open]").focus();
   await page.keyboard.press("Enter");
   const retry = page.getByRole("button", {
     name: "Recharger la page pour réessayer la recherche",
