@@ -202,9 +202,7 @@ test("gives the simple search the same official Material hover, press and focus 
   await expect(ring).toBeHidden();
 });
 
-test("shows the original halo on hover with motion on or off and respects reduced motion", async ({
-  page,
-}) => {
+test("keeps the Google hover tracking regardless of motion preferences", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await gotoRoute(page, "/");
   await waitForNativeEnhancement(page, "[data-home-detail-toggle]");
@@ -212,10 +210,10 @@ test("shows the original halo on hover with motion on or off and respects reduce
   const root = page.locator("[data-site-search-trigger]");
   const trigger = root.locator("[data-search-open]");
   const layer = trigger.locator(".fZhNMe");
-  await expect(root).toHaveAttribute("data-aurora-enhanced", "true");
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
-  await trigger.hover();
   const halo = trigger.locator(".CcxW7b.BznTFe");
+  const html = page.locator("html");
+  await expect(root).toHaveAttribute("data-aurora-enhanced", "true");
+  await expect(html).toHaveAttribute("data-motion", "off");
   await expect(halo).toHaveCSS(
     "opacity",
     test.info().project.name.includes("dark") ? "0.9" : "0.6",
@@ -228,112 +226,45 @@ test("shows the original halo on hover with motion on or off and respects reduce
       );
     }),
   ).toEqual(["100px", "4px", "-1px", "4", "1.5"]);
-  await expect(halo.locator(".eruMcc").first()).toHaveCSS("filter", "blur(4px)");
-  await expect(layer).toHaveCSS("opacity", "1");
-  expect(await layer.evaluate((element) => element.getAnimations({ subtree: true }).length)).toBe(
-    0,
-  );
-  const staticBounds = (await trigger.boundingBox())!;
-  for (const [horizontal, vertical] of [
-    [0.65, 0.3],
-    [0.35, 0.7],
-  ]) {
-    const clientX = Math.round(staticBounds.x + staticBounds.width * horizontal);
-    const clientY = Math.round(staticBounds.y + staticBounds.height * vertical);
-    await page.mouse.move(clientX, clientY);
-    const expectedAngle =
-      (180 / Math.PI) *
-      Math.atan2(
-        (clientY - staticBounds.y - staticBounds.height / 2) / 1.5,
-        (clientX - staticBounds.x - staticBounds.width / 2) / 4,
-      );
-    // Pointer-driven feedback is synchronous: there is no animation to settle.
-    const frame = await layer.evaluate((element) => ({
-      mask: parseFloat(element.style.getPropertyValue("--q9niGe")) + 167,
-      gradient: parseFloat(element.style.getPropertyValue("--cqcjz")) + 142,
-      animations: element.getAnimations({ subtree: true }).length,
-    }));
-    expect(frame.mask).toBeCloseTo(expectedAngle, 3);
-    expect(frame.gradient).toBeCloseTo(expectedAngle, 3);
-    expect(frame.animations).toBe(0);
-  }
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "off");
-  await page.mouse.move(0, 0);
-  await expect(layer).toHaveCSS("opacity", "0");
 
-  await page.locator(".site-motion-trigger").click();
-  await expect(page.locator("html")).toHaveAttribute("data-motion", "on");
-  await trigger.hover();
-  await expect(layer).toHaveCSS("opacity", "1");
-  const bounds = (await trigger.boundingBox())!;
-  let lastExpectedAngle = 0;
-  // The pill's rounded corners are outside its pointer hit area. Stay within
-  // its straight section and test opposite directions with Google's 4×1.5 geometry.
-  for (const [horizontal, vertical] of [
-    [0.65, 0.3],
-    [0.35, 0.7],
-  ]) {
-    const clientX = Math.round(bounds.x + bounds.width * horizontal);
-    const clientY = Math.round(bounds.y + bounds.height * vertical);
-    await page.mouse.move(clientX, clientY);
-    await expect.poll(() => trigger.evaluate((element) => element.matches(":hover"))).toBe(true);
-    const expectedAngle =
-      (180 / Math.PI) *
-      Math.atan2(
-        (clientY - bounds.y - bounds.height / 2) / 1.5,
-        (clientX - bounds.x - bounds.width / 2) / 4,
-      );
-    lastExpectedAngle = expectedAngle;
-    await expect
-      .poll(() =>
-        layer.evaluate((element, target) => {
-          const angle = () => parseFloat(element.style.getPropertyValue("--q9niGe"));
-          const difference = (a: number, b: number) =>
-            Math.abs(((((a - b + 180) % 360) + 360) % 360) - 180);
-          const first = angle();
-          return new Promise<number>((resolve) => {
-            requestAnimationFrame(() =>
-              requestAnimationFrame(() => {
-                const current = angle();
-                // Both target error and frame-to-frame movement must have settled.
-                resolve(Math.max(difference(current + 167, target), difference(current, first)));
-              }),
-            );
-          });
-        }, expectedAngle),
-      )
-      .toBeLessThan(3);
+  for (const siteMotion of ["off", "on"]) {
+    if (siteMotion === "on") await page.locator(".site-motion-trigger").click();
+    await expect(html).toHaveAttribute("data-motion", siteMotion);
+    for (const reducedMotion of ["no-preference", "reduce"] as const) {
+      await page.emulateMedia({ reducedMotion });
+      await trigger.hover();
+      await expect(layer).toHaveCSS("opacity", "1");
+      await expect(halo.locator(".eruMcc").first()).toHaveCSS("filter", "blur(4px)");
+      const bounds = (await trigger.boundingBox())!;
+      // Stay inside the hit area of the rounded button.
+      for (const [horizontal, vertical] of [
+        [0.65, 0.3],
+        [0.35, 0.7],
+      ]) {
+        const clientX = Math.round(bounds.x + bounds.width * horizontal);
+        const clientY = Math.round(bounds.y + bounds.height * vertical);
+        await page.mouse.move(clientX, clientY);
+        const expectedAngle =
+          (180 / Math.PI) *
+          Math.atan2(
+            (clientY - bounds.y - bounds.height / 2) / 1.5,
+            (clientX - bounds.x - bounds.width / 2) / 4,
+          );
+        await expect
+          .poll(() =>
+            layer.evaluate((element, target) => {
+              const mask = parseFloat(element.style.getPropertyValue("--q9niGe")) + 167;
+              return Math.abs(((((mask - target + 180) % 360) + 360) % 360) - 180);
+            }, expectedAngle),
+          )
+          .toBeLessThan(3);
+      }
+      await page.mouse.move(0, 0);
+      if (siteMotion === "off" || reducedMotion === "reduce") {
+        await expect(layer).toHaveCSS("opacity", "0");
+      }
+    }
   }
-
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  // emulateMedia updates CSS before the asynchronous MediaQueryList change
-  // listener has necessarily cancelled Aurora's existing WAAPI animation.
-  await expect
-    .poll(() => layer.evaluate((element) => element.getAnimations({ subtree: true }).length))
-    .toBe(0);
-  await expect(layer).toHaveCSS("opacity", "1");
-  const reducedFrame = () =>
-    layer.evaluate((element) => ({
-      mask: parseFloat(element.style.getPropertyValue("--q9niGe")) + 167,
-      gradient: parseFloat(element.style.getPropertyValue("--cqcjz")) + 142,
-      animations: element.getAnimations({ subtree: true }).length,
-    }));
-  expect((await reducedFrame()).mask).toBeCloseTo(lastExpectedAngle, 3);
-  const clientX = Math.round(bounds.x + bounds.width * 0.65);
-  const clientY = Math.round(bounds.y + bounds.height * 0.3);
-  await page.mouse.move(clientX, clientY);
-  const expectedAngle =
-    (180 / Math.PI) *
-    Math.atan2(
-      (clientY - bounds.y - bounds.height / 2) / 1.5,
-      (clientX - bounds.x - bounds.width / 2) / 4,
-    );
-  const frame = await reducedFrame();
-  expect(frame.mask).toBeCloseTo(expectedAngle, 3);
-  expect(frame.gradient).toBeCloseTo(expectedAngle, 3);
-  expect(frame.animations).toBe(0);
-  await page.mouse.move(0, 0);
-  await expect(layer).toHaveCSS("opacity", "0");
 });
 
 test("paints the complete native AI button before scripts and never exposes a bare halo on refresh", async ({

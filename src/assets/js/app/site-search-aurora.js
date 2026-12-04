@@ -40,7 +40,6 @@ export function initSearchAuroras() {
         aurora.Ca();
         aurora.cancel();
         aurora.Ka?.cancel();
-        layer.style.removeProperty("opacity");
       };
       const replay = () => {
         if (!available() || !motionAllowed() || hovering) return;
@@ -48,23 +47,9 @@ export function initSearchAuroras() {
         aurora.animate(true, 1000);
       };
       const showHover = () => {
-        if (motionAllowed()) {
-          aurora.Na(button, 4, 1.5);
-          if (pointer) aurora.Ua(pointer);
-          return;
-        }
-        // Follow the pointer directly without inertia or automatic animation.
-        const bounds = button.getBoundingClientRect();
-        const angle = pointer
-          ? (180 / Math.PI) *
-            Math.atan2(
-              (pointer.clientY - bounds.top - bounds.height / 2) / 1.5,
-              (pointer.clientX - bounds.left - bounds.width / 2) / 4,
-            )
-          : 0;
-        layer.style.setProperty("--q9niGe", `${angle - 167}deg`);
-        layer.style.setProperty("--cqcjz", `${angle - 142}deg`);
-        layer.style.opacity = "1";
+        // Google gates the automatic pulse, not the mouse-driven hover.
+        aurora.Na(button, 4, 1.5);
+        if (pointer) aurora.Ua(pointer);
       };
       const sync = () => {
         // The lazy module may arrive after pointerenter. Recover an existing
@@ -89,13 +74,11 @@ export function initSearchAuroras() {
       const leave = (event) => {
         if (event.pointerType !== "mouse" || !hovering) return;
         hovering = false;
-        if (motionAllowed()) aurora.Ca();
-        else layer.style.removeProperty("opacity");
+        aurora.Ca();
       };
       const move = (event) => {
         if (event.pointerType !== "mouse" || !hovering || !available()) return;
         pointer = { clientX: event.clientX, clientY: event.clientY };
-        if (!motionAllowed()) showHover();
       };
       const observer = new MutationObserver(sync);
       observer.observe(root, { attributes: true, attributeFilter: ["data-search-loader-armed"] });
