@@ -15,6 +15,68 @@ import {
 } from "./image-preview-fixture";
 import { waitForAppReady } from "./site-fixture";
 
+test("the photo fills the freed space when gallery controls are hidden", async ({ page }) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) or (pointer: fine)").matches)),
+    "Desktop-only filmstrip reserve",
+  );
+  await page.setViewportSize({ width: 1440, height: 565 });
+  await page.goto("/posts/gaia-voie-lactee-memoire-scientifique", {
+    waitUntil: "domcontentloaded",
+  });
+  const first = page.locator(SOURCE_IMAGE_SELECTOR).first();
+  await expect(first).toHaveAttribute("aria-haspopup", "dialog");
+  await first.click();
+  const dialog = page.locator(DIALOG_SELECTOR);
+  const photo = dialog.locator("[data-image-dialog-image]");
+  const toolbar = dialog.locator("[data-image-dialog-toolbar]");
+  const filmstrip = dialog.locator("[data-image-dialog-filmstrip]");
+  const visibleFit = () =>
+    photo.evaluate((element: HTMLImageElement) => {
+      const { width, height, top } = element.getBoundingClientRect();
+      const spare = Number.parseFloat(getComputedStyle(element).paddingBottom);
+      const canvasHeight = height - spare;
+      const scale = Math.min(width / element.naturalWidth, canvasHeight / element.naturalHeight);
+      return {
+        width: element.naturalWidth * scale,
+        height: element.naturalHeight * scale,
+        centerY: top + canvasHeight / 2,
+        stageHeight: height,
+      };
+    });
+
+  await expect(filmstrip).toBeVisible();
+  await expect(photo).toHaveJSProperty("naturalWidth", 2000);
+  await expect(photo).toHaveCSS("object-fit", "contain");
+  await expect(photo).toHaveCSS("padding-bottom", "68px");
+  const source = await photo.getAttribute("src");
+  const initial = await visibleFit();
+  await photo.click();
+  await expect(filmstrip).toBeHidden();
+  await expect(toolbar).toHaveAttribute("inert", "");
+  await expect(photo).toHaveCSS("padding-bottom", "0px");
+  const expanded = await visibleFit();
+  expect(expanded.height).toBeCloseTo(expanded.stageHeight, 0);
+  expect(expanded.height - initial.height).toBeCloseTo(68, 0);
+  expect(expanded.width).toBeGreaterThan(initial.width);
+  expect(expanded.centerY - initial.centerY).toBeCloseTo(34, 0);
+  await expect(photo).toHaveAttribute("src", source!);
+
+  await photo.click({ position: { x: 400, y: 200 } });
+  await expect(photo).toHaveCSS("padding-bottom", "68px");
+  expect(await visibleFit()).toEqual(initial);
+  await photo.click();
+  await expect(photo).toHaveCSS("padding-bottom", "0px");
+
+  // The keyboard must still recover the controls when they are hidden.
+  await page.keyboard.press("Tab");
+  await expect(filmstrip).toBeVisible();
+  await expect(photo).toHaveCSS("padding-bottom", "68px");
+  expect(await visibleFit()).toEqual(initial);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveJSProperty("open", false);
+});
+
 test("uses the independent animation preference when lazily opening both image dialogs", async ({
   page,
 }) => {

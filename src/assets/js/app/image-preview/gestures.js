@@ -555,6 +555,8 @@ export const withImagePreviewGestures = (Base) =>
         this.pendingTabFocus = undefined;
       }
       this.controlsVisible = visible;
+      // Preserve the current photo fit during the dialog's closing animation.
+      if (!closing) this.shell.toggleAttribute("data-image-controls-hidden", !visible);
       this.toolbar.classList.toggle("is-hidden", !visible);
       this.toolbar.classList.toggle("is-closing", closing);
       this.filmstrip.toggleAttribute("inert", !visible);

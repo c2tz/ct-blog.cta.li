@@ -51,7 +51,11 @@ html.site-image-dialog-fullscreen body {
 }
 
 @media (hover: hover), (pointer: fine) {
-  .site-image-dialog-shell[data-image-gallery]:not(.is-fullscreen-mode, :fullscreen)
+  .site-image-dialog-shell[data-image-gallery]:not(
+      [data-image-controls-hidden],
+      .is-fullscreen-mode,
+      :fullscreen
+    )
     .site-image-dialog-stage:not([data-browser-zoomed])
     .site-image-dialog-image {
     // Reserve room for the filmstrip without shrinking the native zoom canvas.
