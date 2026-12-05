@@ -24,7 +24,7 @@ overrides:
   katex@<0.18.2: 0.18.2
   lighthouse@12.6.1: 13.4.1
   # The security fix is only available in v11; its patch preserves legacy exports.
-  minimatch@<11.0.8: 11.0.8
+  minimatch@<11.0.10: 11.0.10
   qs: 6.16.1
   tmp: 0.2.7
   uuid: 11.1.1
@@ -42,4 +42,4 @@ peerDependencyRules:
     proxy-agent: ">=6.5.0"
 
 patchedDependencies:
-  minimatch@11.0.8: patches/minimatch@11.0.8.patch
+  minimatch@11.0.10: patches/minimatch@11.0.10.patch
