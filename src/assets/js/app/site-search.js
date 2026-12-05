@@ -607,6 +607,11 @@ export function initSiteSearchTriggers() {
         // Chromium rejects the resulting NaN keyframes. Wait only until the
         // native modal surface exists, then connect during (not after) the open
         // animation so the panel is ready before the trigger is re-enabled.
+        await dialog.updateComplete;
+        // Material marks the dialog scrollable before its intersection observer
+        // settles. Let actual overflow decide whether to show the scrollbar.
+        const scroller = dialog.shadowRoot?.querySelector(".scroller");
+        if (scroller) scroller.style.overflowY = "auto";
         const showPromise = dialog.show();
         let openFrame = 0;
         const openSurfacePromise = new Promise((resolve) => {
