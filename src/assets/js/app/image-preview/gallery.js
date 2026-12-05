@@ -494,6 +494,7 @@ export const withImagePreviewGallery = (Base) =>
 
       if (motion) {
         if (swipeOffset) {
+          this.preloadAdjacentImages();
           this.rail.style.setProperty("--image-swipe-offset", `${swipeOffset}px`);
           this.rail.style.transform = `translateX(${swipeOffset}px)`;
         }

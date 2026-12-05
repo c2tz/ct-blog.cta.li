@@ -66,6 +66,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.resetFilmstripInteraction();
       this.cancelThumbnailTransitions();
       this.filmstrip.replaceChildren();
+      this.preloadedGalleryNeighbors?.clear();
       this.filmstrip.hidden = true;
       this.arrows.hidden = true;
       this.activeThumbnail = undefined;
@@ -160,14 +161,22 @@ export const withImagePreviewLifecycle = (Base) =>
     preloadAdjacentImages() {
       if (this.items.length <= 1) return;
 
+      const touchOnly = matchMedia("(hover: none) and (pointer: coarse)").matches;
+      const previous = this.preloadedGalleryNeighbors;
+      const neighbors = new Map();
       for (const item of [
         this.items[(this.currentIndex + 1) % this.items.length],
         this.items[(this.currentIndex - 1 + this.items.length) % this.items.length],
       ]) {
-        if (!item) continue;
-        const image = new Image();
-        image.src = item.src;
+        if (!item || neighbors.has(item.src)) continue;
+        const image = previous?.get(item.src) ?? new Image();
+        if (!image.hasAttribute("src")) {
+          image.decoding = "async";
+          image.src = item.src;
+        }
+        neighbors.set(item.src, image);
       }
+      if (touchOnly) this.preloadedGalleryNeighbors = neighbors;
     }
 
     hideTooltip(detail) {

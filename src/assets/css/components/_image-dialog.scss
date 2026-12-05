@@ -297,6 +297,11 @@ html.site-image-dialog-fullscreen body {
   visibility: hidden;
 }
 
+.site-image-dialog-image--swipe-neighbor {
+  right: auto;
+  pointer-events: none;
+}
+
 .site-image-dialog-image--outgoing {
   z-index: 1;
   pointer-events: none;

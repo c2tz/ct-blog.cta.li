@@ -67,9 +67,11 @@ export const withImagePreviewGestures = (Base) =>
       }
 
       this.hadMultiPointerGesture = false;
-      const isTouch = event.pointerType === "touch";
+      const isTouch =
+        event.pointerType === "touch" && matchMedia("(hover: none) and (pointer: coarse)").matches;
       // Let a new touch take over immediately instead of waiting for the slide tail.
       if (isTouch && this.imageMotionCleanup) this.cancelImageMotion();
+      if (isTouch && this.swipeNeighbor) this.clearGesturePreview();
       if (isTouch && this.pendingIndex !== undefined) {
         this.renderRequest += 1;
         this.pendingIndex = undefined;
@@ -111,7 +113,9 @@ export const withImagePreviewGestures = (Base) =>
 
       if (event.pointerType === "mouse" && event.cancelable) event.preventDefault();
       if (gesture.axis === "horizontal" && this.items.length > 1) {
-        this.applyGesturePreview(clamp(deltaX, -gesture.width, gesture.width), 0);
+        const offset = clamp(deltaX, -gesture.width, gesture.width);
+        if (gesture.isTouch) this.showSwipeNeighbor(offset);
+        this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
         this.applyGesturePreview(0, deltaY);
       }
@@ -318,6 +322,39 @@ export const withImagePreviewGestures = (Base) =>
       }
     }
 
+    showSwipeNeighbor(offset) {
+      if (!offset) {
+        this.clearSwipeNeighbor();
+        return;
+      }
+
+      const direction = offset < 0 ? 1 : -1;
+      const index = (this.currentIndex + direction + this.items.length) % this.items.length;
+      const item = this.items[index];
+      const neighbor =
+        this.swipeNeighbor?.src === item.src
+          ? this.swipeNeighbor
+          : (this.preloadedGalleryNeighbors?.get(item.src) ?? new Image());
+      if (this.swipeNeighbor !== neighbor) {
+        this.clearSwipeNeighbor();
+        neighbor.className = "site-image-dialog-image site-image-dialog-image--swipe-neighbor";
+        neighbor.alt = "";
+        neighbor.setAttribute("aria-hidden", "true");
+        neighbor.draggable = false;
+        if (!neighbor.hasAttribute("src")) neighbor.src = item.src;
+        this.rail.append(neighbor);
+        this.swipeNeighbor = neighbor;
+      }
+      neighbor.style.left = `${direction * 100}%`;
+      neighbor.style.transform = `translate3d(${offset}px, 0, 0)`;
+    }
+
+    clearSwipeNeighbor() {
+      this.swipeNeighbor?.remove();
+      this.swipeNeighbor?.classList.remove("is-gesture-settling");
+      this.swipeNeighbor = undefined;
+    }
+
     applyGesturePreview(x, y) {
       this.gestureOffsetX = x;
       this.gestureOffsetY = y;
@@ -356,6 +393,7 @@ export const withImagePreviewGestures = (Base) =>
       if (this.gestureSettleTimer) window.clearTimeout(this.gestureSettleTimer);
       this.gestureSettleTimer = undefined;
       this.image.classList.remove("is-gesture-settling");
+      this.clearSwipeNeighbor();
       this.gestureOffsetX = 0;
       this.gestureOffsetY = 0;
       this.applyViewTransform();
@@ -372,6 +410,8 @@ export const withImagePreviewGestures = (Base) =>
         return;
       }
       this.image.classList.add("is-gesture-settling");
+      this.swipeNeighbor?.classList.add("is-gesture-settling");
+      this.swipeNeighbor?.style.removeProperty("transform");
       if (restoreScrim) this.setGestureScrimOpacity(IMAGE_DIALOG_SCRIM_OPACITY, true);
       this.gestureOffsetX = 0;
       this.gestureOffsetY = 0;
@@ -379,6 +419,7 @@ export const withImagePreviewGestures = (Base) =>
       this.gestureSettleTimer = window.setTimeout(() => {
         this.gestureSettleTimer = undefined;
         this.image.classList.remove("is-gesture-settling");
+        this.clearSwipeNeighbor();
         if (restoreScrim) this.clearGestureScrim();
       }, 200);
     }
@@ -386,6 +427,7 @@ export const withImagePreviewGestures = (Base) =>
     resetView() {
       if (this.gestureSettleTimer) window.clearTimeout(this.gestureSettleTimer);
       this.gestureSettleTimer = undefined;
+      this.clearSwipeNeighbor();
       this.gestureOffsetX = 0;
       this.gestureOffsetY = 0;
       this.resetZoomViewport();

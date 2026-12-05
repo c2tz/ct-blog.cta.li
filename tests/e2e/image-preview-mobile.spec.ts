@@ -36,45 +36,55 @@ for (const motion of ["off", "on"] as const) {
     const startX = Math.round(box.x + box.width * 0.7);
     const y = Math.round(box.y + box.height * 0.5);
     const endX = startX - 100;
-    if (browserName === "chromium") {
-      const cdp = await page.context().newCDPSession(page);
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchStart",
-        touchPoints: [{ x: startX, y }],
-      });
-      await cdp.send("Input.dispatchTouchEvent", {
-        type: "touchMove",
-        touchPoints: [{ x: endX, y }],
-      });
-      await expect(image).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-      await cdp.detach();
-    } else {
-      for (const [type, x] of [
-        ["pointerdown", startX],
-        ["pointermove", endX],
-        ["pointerup", endX],
-      ] as const) {
-        await stage.dispatchEvent(type, {
+    const neighbor = rail.locator(".site-image-dialog-image--swipe-neighbor");
+    const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+    const touch = async (type: "down" | "move" | "up", x: number) => {
+      if (cdp) {
+        const cdpType = { down: "touchStart", move: "touchMove", up: "touchEnd" } as const;
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: cdpType[type],
+          touchPoints: type === "up" ? [] : [{ x, y }],
+        });
+      } else {
+        await stage.dispatchEvent(`pointer${type}`, {
           isPrimary: true,
           pointerType: "touch",
           pointerId: 45,
           clientX: x,
           clientY: y,
           button: 0,
-          buttons: type === "pointerup" ? 0 : 1,
+          buttons: type === "up" ? 0 : 1,
           bubbles: true,
         });
       }
+    };
+    await touch("down", startX);
+    await expect(neighbor).toHaveCount(0);
+    for (const offset of [-24, -100]) {
+      await touch("move", startX + offset);
+      const transform = `matrix(1, 0, 0, 1, ${offset}, 0)`;
+      await expect(image).toHaveCSS("transform", transform);
+      await expect(neighbor).toHaveCSS("transform", transform);
+      await expect(neighbor).toHaveJSProperty("complete", true);
+      expect(
+        await neighbor.evaluate((element) => (element as HTMLImageElement).naturalWidth),
+      ).toBeGreaterThan(0);
+      const [current, incoming] = await Promise.all([image.boundingBox(), neighbor.boundingBox()]);
+      expect(incoming!.x).toBeCloseTo(current!.x + current!.width, 0);
+      await expect(status).toHaveText(/^Image 1 sur 2/);
     }
+    await touch("up", endX);
+    await cdp?.detach();
 
     await expect.poll(() => page.evaluate(() => "releaseSwipeDecode" in window)).toBe(true);
     await expect(status).toHaveText(/^Image 1 sur 2/);
     await expect(image).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
+    await expect(neighbor).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
     await page.evaluate(() =>
       (window as Window & { releaseSwipeDecode?: () => void }).releaseSwipeDecode?.(),
     );
     await expect(status).toHaveText(/^Image 2 sur 2/);
+    await expect(neighbor).toHaveCount(0);
     if (motion === "on") {
       await expect(rail).toHaveAttribute("data-direction", "next");
       await expect(rail).toHaveCSS("--image-swipe-offset", "-100px");
