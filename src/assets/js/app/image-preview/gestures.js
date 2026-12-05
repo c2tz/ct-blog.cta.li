@@ -6,8 +6,6 @@ import {
   DRAG_AXIS_LOCK_DISTANCE,
   GALLERY_ARROW_REPEAT_MS,
   DISMISS_DISTANCE,
-  DISMISS_FADE_END_RATIO,
-  DISMISS_FADE_START_RATIO,
   DISMISS_VELOCITY,
   SWIPE_DISTANCE,
   SWIPE_DURATION_MS,
@@ -143,10 +141,10 @@ export const withImagePreviewGestures = (Base) =>
         this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
         gesture.dismissGeometry ??= this.getDismissGeometry(gesture.y);
-        const { top, bottom, distance } = gesture.dismissGeometry;
+        const { top, bottom } = gesture.dismissGeometry;
         gesture.reachedDismissEdge =
           deltaY < 0 ? event.clientY <= top + 5 : event.clientY >= bottom - 5;
-        this.applyGesturePreview(0, deltaY, distance);
+        this.applyGesturePreview(0, deltaY, gesture.dismissGeometry);
       }
     };
 
@@ -230,8 +228,8 @@ export const withImagePreviewGestures = (Base) =>
         (Math.abs(deltaY) > DISMISS_DISTANCE ||
           (Math.abs(deltaY) > TAP_DISTANCE * 4 && Math.abs(deltaY) / elapsed > DISMISS_VELOCITY));
       if (verticalDismiss) {
-        const { distance } = gesture.dismissGeometry ?? this.getDismissGeometry(gesture.y);
-        this.applyGesturePreview(0, deltaY, distance);
+        const geometry = gesture.dismissGeometry ?? this.getDismissGeometry(gesture.y);
+        this.applyGesturePreview(0, deltaY, geometry);
         this.finishVerticalSwipe(deltaY);
         return;
       }
@@ -329,20 +327,21 @@ export const withImagePreviewGestures = (Base) =>
     }
 
     getDismissGeometry(startY) {
-      const { top, bottom, width, height } = this.stage.getBoundingClientRect();
-      const fittedHeight = Math.min(
-        height,
-        (width * (this.image.naturalHeight || 1)) / (this.image.naturalWidth || 1),
-      );
-      const exitDistance = Math.max(DISMISS_DISTANCE, (height + fittedHeight) / 2);
-      // The starting point can be closer to one edge. Use that shorter
-      // distance for both directions so the pointer can reach 0% either way.
-      const distance = clamp(
-        Math.min(startY - top, bottom - startY) - 5,
+      const { top, bottom, height } = this.stage.getBoundingClientRect();
+      return { top, bottom, startY, normalDistance: Math.max(DISMISS_DISTANCE, height / 2 - 5) };
+    }
+
+    getDismissProgress({ top, bottom, startY, normalDistance }, offsetY) {
+      const travel = Math.abs(offsetY);
+      const base = travel / normalDistance;
+      const available = Math.max(
         DISMISS_DISTANCE,
-        exitDistance,
+        (offsetY < 0 ? startY - top : bottom - startY) - 5,
       );
-      return { top, bottom, distance };
+      if (available >= normalDistance) return clamp(base, 0, 1);
+      // Keep the initial slope everywhere. Only catch up in the latter half
+      // of a short path, so the photo is gone before capture hits the edge.
+      return clamp(Math.max(base, 2 * (travel / available) - 1), 0, 1);
     }
 
     finishVerticalSwipe(deltaY) {
@@ -351,7 +350,7 @@ export const withImagePreviewGestures = (Base) =>
       this.requestClose(deltaY < 0 ? "swipe-up" : "swipe-down");
     }
 
-    applyViewTransform(fadeDistance) {
+    applyViewTransform(dismissGeometry) {
       if (this.isBrowserZoomed()) {
         this.image.style.removeProperty("opacity");
         this.image.style.removeProperty("transform");
@@ -373,20 +372,12 @@ export const withImagePreviewGestures = (Base) =>
       if (distance > 0.1) {
         const verticalGesture = Math.abs(this.gestureOffsetY) > Math.abs(this.gestureOffsetX);
         if (verticalGesture) {
-          const availableDistance =
-            fadeDistance ??
+          const geometry =
+            dismissGeometry ??
             this.getDismissGeometry(
               this.stage.getBoundingClientRect().top + this.stage.clientHeight / 2,
-            ).distance;
-          const fadeStart = availableDistance * DISMISS_FADE_START_RATIO;
-          const fadeEnd = availableDistance * DISMISS_FADE_END_RATIO;
-          // Tie each opacity step to the distance travelled. Easing here
-          // made equally sized moves barely visible near either end.
-          const progress = clamp(
-            (Math.abs(this.gestureOffsetY) - fadeStart) / (fadeEnd - fadeStart),
-            0,
-            1,
-          );
+            );
+          const progress = this.getDismissProgress(geometry, this.gestureOffsetY);
 
           if (progress > 0) {
             const imageOpacity = 1 - progress;
@@ -443,10 +434,10 @@ export const withImagePreviewGestures = (Base) =>
       this.swipeNeighbor = undefined;
     }
 
-    applyGesturePreview(x, y, fadeDistance) {
+    applyGesturePreview(x, y, dismissGeometry) {
       this.gestureOffsetX = x;
       this.gestureOffsetY = y;
-      this.applyViewTransform(fadeDistance);
+      this.applyViewTransform(dismissGeometry);
     }
 
     getDialogScrim() {

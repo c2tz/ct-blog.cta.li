@@ -16,6 +16,8 @@ export class PhotoZoom {
   claimed = false;
   gesture = undefined;
   desktopPinch = undefined;
+  pendingPan = undefined;
+  panFrame = 0;
   animation = undefined;
 
   constructor(viewer, controls, signal) {
@@ -43,7 +45,14 @@ export class PhotoZoom {
       if (this.state.scale > 1 && !this.claimed) this.commit(this.bound(this.state));
     });
     this.resize.observe(this.stage);
-    signal.addEventListener("abort", () => this.resize.disconnect(), { once: true });
+    signal.addEventListener(
+      "abort",
+      () => {
+        this.resize.disconnect();
+        this.clearPendingPan();
+      },
+      { once: true },
+    );
     this.updateControls();
   }
 
@@ -135,6 +144,7 @@ export class PhotoZoom {
   }
 
   reset() {
+    this.clearPendingPan();
     this.points.clear();
     this.claimed = false;
     this.gesture = undefined;
@@ -159,6 +169,7 @@ export class PhotoZoom {
 
   setScale(requested, at, animate = false) {
     if (this.viewer.isBrowserZoomed()) return;
+    if (this.pendingPan) this.flushPan();
     this.stopAnimation();
     const scale = clamp(requested, 1, MAX_ZOOM);
     const geometry = this.geometry();
@@ -216,16 +227,38 @@ export class PhotoZoom {
     this.setScale(scale, at);
   }
 
+  clearPendingPan() {
+    cancelAnimationFrame(this.panFrame);
+    this.panFrame = 0;
+    this.pendingPan = undefined;
+  }
+
+  flushPan = () => {
+    const delta = this.pendingPan;
+    this.clearPendingPan();
+    if (!delta || this.state.scale <= 1 || !this.canZoomLocally()) return;
+    this.stopAnimation();
+    const geometry = this.geometry();
+    const next = this.bound(
+      { scale: this.state.scale, x: this.state.x + delta.x, y: this.state.y + delta.y },
+      false,
+      geometry,
+    );
+    if (next.x !== this.state.x || next.y !== this.state.y) this.commit(next, false, geometry);
+  };
+
   handleTrackpadWheel = (event) => {
-    // Firefox and Chromium expose trackpad magnification as a Ctrl+wheel.
-    // Leave ordinary scrolling and any pre-existing browser zoom untouched.
+    // A trackpad pinch arrives as Ctrl+wheel in Firefox and Chromium;
+    // unmodified two-finger scrolling pans only the enlarged photo.
+    const magnifies = event.ctrlKey;
     if (
-      !event.ctrlKey ||
       event.metaKey ||
+      (!magnifies && (event.altKey || event.shiftKey || this.state.scale <= 1)) ||
       this.touchOnly ||
       this.points.size > 0 ||
-      !event.cancelable ||
+      (magnifies && !event.cancelable) ||
       !Number.isFinite(event.deltaY) ||
+      !Number.isFinite(event.deltaX) ||
       !this.canZoomLocally()
     ) {
       return;
@@ -236,11 +269,20 @@ export class PhotoZoom {
         : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
           ? this.stage.clientHeight
           : 1;
-    event.preventDefault();
+    if (event.cancelable) event.preventDefault();
     event.stopPropagation();
-    if (this.desktopPinch || !event.deltaY) return;
-    const delta = clamp(-event.deltaY * units * TRACKPAD_ZOOM_SENSITIVITY, -1, 1);
-    this.updateDesktopScale(this.state.scale * Math.exp(delta), point(event));
+    if (this.desktopPinch) return;
+    if (magnifies) {
+      if (!event.deltaY) return;
+      const delta = clamp(-event.deltaY * units * TRACKPAD_ZOOM_SENSITIVITY, -1, 1);
+      this.updateDesktopScale(this.state.scale * Math.exp(delta), point(event));
+      return;
+    }
+    if (!event.deltaX && !event.deltaY) return;
+    this.pendingPan ??= { x: 0, y: 0 };
+    this.pendingPan.x -= event.deltaX * units;
+    this.pendingPan.y -= event.deltaY * units;
+    if (!this.panFrame) this.panFrame = requestAnimationFrame(this.flushPan);
   };
 
   handleGestureEvent = (event) => {
@@ -257,6 +299,7 @@ export class PhotoZoom {
       return;
     }
     if (event.type === "gesturestart") {
+      if (this.pendingPan) this.flushPan();
       this.stopAnimation();
       const at = point(event);
       this.desktopPinch = {
@@ -276,6 +319,7 @@ export class PhotoZoom {
       return;
     }
     if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (this.pendingPan) this.flushPan();
     const tactile = event.pointerType === "touch" && this.supportsTouch;
     if (this.state.scale <= 1 && !tactile) return;
     this.points.set(event.pointerId, point(event));

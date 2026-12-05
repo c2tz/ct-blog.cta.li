@@ -156,7 +156,7 @@ test("pans magnified images with the mouse and restores dismissal after an imper
     clientX: 80,
     clientY: 140,
   });
-  await expect(stage).toHaveCSS("cursor", "grabbing");
+  await expect(stage).toHaveCSS("cursor", "grab");
   await expect
     .poll(() => stage.evaluate((element) => element.scrollLeft))
     .toBeCloseTo(initialLeft + 160, 0);
@@ -178,7 +178,7 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   });
   await expect(stage).not.toHaveAttribute("data-browser-zoomed");
   await expect(image).not.toHaveAttribute("style", /translate3d/);
-  await expect(stage).toHaveCSS("cursor", "grab");
+  await expect(stage).toHaveCSS("cursor", "auto");
   await page.waitForTimeout(260);
   await mouseDrag(page, stage, 0, 160);
   await expect(nativeDialog).toBeHidden();
@@ -282,6 +282,65 @@ test("zooms only the photo with a desktop trackpad wheel gesture", async ({
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveJSProperty("open", false);
   expect(await trackpadWheel(sourceImage, 0, -50, true)).toBe(false);
+});
+
+test("pans the zoomed photo with unmodified desktop trackpad scrolling", async ({ page }) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)),
+    "Desktop trackpad panning",
+  );
+  const { dialog, sourceImage } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = stage.locator("[data-image-dialog-image]");
+  const slider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+  const source = await image.getAttribute("src");
+  const frame = (await stage.boundingBox())!;
+  const center = { x: frame.x + frame.width / 2, y: frame.y + frame.height / 2 };
+  const pageBox = await sourceImage.boundingBox();
+  const translation = () =>
+    image.evaluate((element) => {
+      const matrix = new DOMMatrixReadOnly(getComputedStyle(element).transform);
+      return [matrix.m41, matrix.m42];
+    });
+  const pointer = { pointerId: 88, pointerType: "mouse", clientX: center.x, clientY: center.y };
+  await stage.dispatchEvent("pointerdown", { ...pointer, button: 0, buttons: 1 });
+  await expect(stage).toHaveCSS("cursor", "auto");
+  await stage.dispatchEvent("pointercancel", pointer);
+  expect(await trackpadWheel(stage, 50, 30)).toBe(false);
+  await expect(image).toHaveCSS("transform", "none");
+
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "800 %");
+  await page.mouse.move(center.x, center.y);
+  await page.mouse.wheel(50, 30);
+  await expect.poll(translation).toEqual([-50, -30]);
+  expect(await trackpadWheel(stage, -10, -5)).toBe(true);
+  await expect.poll(translation).toEqual([-40, -25]);
+
+  // A fling at the crop boundary must not keep moving the photo or change image.
+  await trackpadWheel(stage, 100000, 100000);
+  await expect.poll(async () => (await translation())[0]).toBeLessThan(-100);
+  const limit = await translation();
+  await stage.evaluate(
+    (element) =>
+      new Promise<void>((resolve) => {
+        element.dispatchEvent(
+          new WheelEvent("wheel", { deltaX: 10000, deltaY: 10000, cancelable: true }),
+        );
+        requestAnimationFrame(() => resolve());
+      }),
+  );
+  expect(await translation()).toEqual(limit);
+  await expect(slider).toHaveAttribute("aria-valuetext", "800 %");
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 1 sur 2/);
+  expect(await stage.boundingBox()).toEqual(frame);
+  expect(await sourceImage.boundingBox()).toEqual(pageBox);
+  await page.mouse.down();
+  await expect(stage).toHaveCSS("cursor", "grab");
+  await page.mouse.up();
+  await slider.press("Home");
+  await expect(image).toHaveCSS("transform", "none");
 });
 
 test("handles desktop Safari gesture scales without also processing wheel deltas", async ({
@@ -461,6 +520,55 @@ test("changes photo and backdrop opacity evenly during a vertical swipe", async 
       const steps = samples.slice(1).map((current, i) => samples[i][index] - current[index]);
       expect(steps[0]).toBeGreaterThan(0.008);
       for (const step of steps) expect(step).toBeCloseTo(steps[0], 4);
+    }
+  }
+  await expect(dialog).toHaveJSProperty("open", true);
+});
+
+test("keeps the same fade rate when swiping away from an edge", async ({ page }) => {
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0.82");
+  const samples = await stage.evaluate((element) => {
+    const { left, width, top, height, bottom } = element.getBoundingClientRect();
+    const photo = element.querySelector("[data-image-dialog-image]")!;
+    const scrim = element.closest("md-dialog")!.shadowRoot!.querySelector(".scrim")!;
+    return [
+      { start: top + height / 2, direction: 1 },
+      { start: top + 55, direction: 1 },
+      { start: top + height / 2, direction: -1 },
+      { start: bottom - 55, direction: -1 },
+    ].map(({ start, direction }, index) => {
+      const pointer = (kind: string, offset: number) =>
+        element.dispatchEvent(
+          new PointerEvent(`pointer${kind}`, {
+            bubbles: true,
+            pointerId: 90 + index,
+            pointerType: "mouse",
+            clientX: left + width / 2,
+            clientY: start + direction * offset,
+            button: 0,
+            buttons: kind === "up" ? 0 : 1,
+          }),
+        );
+      pointer("down", 0);
+      const values = [24, 48, 72].map((delta) => {
+        pointer("move", delta);
+        return [photo, scrim].map((node) => Number(getComputedStyle(node).opacity));
+      });
+      pointer("move", 0);
+      pointer("up", 0);
+      return values;
+    });
+  });
+  for (const [center, edge] of [
+    [samples[0], samples[1]],
+    [samples[2], samples[3]],
+  ]) {
+    expect(edge).toEqual(center);
+    for (const [opacity, backdrop] of edge) {
+      expect(opacity).toBeGreaterThan(0.7);
+      expect(backdrop / 0.82).toBeCloseTo(opacity, 4);
     }
   }
   await expect(dialog).toHaveJSProperty("open", true);
