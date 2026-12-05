@@ -128,21 +128,22 @@ test("shows the official four-color progress while the search dialog opens slowl
   const dialog = page.getByRole("dialog", { name: "Recherche" });
   await expect(openProgress).toHaveAttribute("indeterminate", "");
   await expect(openProgress).toHaveAttribute("four-color", /^(?:|true)$/);
-  await page.locator("[data-search-dialog]").evaluate((element) => {
-    void customElements.whenDefined("md-dialog").then(() => {
-      const materialDialog = element as HTMLElement & { show(): Promise<void> };
-      const show = materialDialog.show.bind(materialDialog);
-      materialDialog.show = async () => {
-        await new Promise((resolve) => {
-          window.setTimeout(resolve, 350);
-        });
-        await show();
-      };
+  await page.locator("[data-search-dialog]").evaluate(async (element) => {
+    await customElements.whenDefined("md-dialog");
+    const materialDialog = element as HTMLElement & { show(): Promise<void> };
+    const show = materialDialog.show.bind(materialDialog);
+    const released = new Promise<void>((resolve) => {
+      element.addEventListener("test-search-dialog-ready", () => resolve(), { once: true });
     });
+    materialDialog.show = async () => {
+      await released;
+      await show();
+    };
   });
 
   await openButton.click();
   await expect(openProgress).toBeVisible();
+  await page.locator("[data-search-dialog]").dispatchEvent("test-search-dialog-ready");
   await expect(dialog).toBeVisible();
   await expect(openProgress).toBeHidden();
 });
