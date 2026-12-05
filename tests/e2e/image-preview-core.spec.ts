@@ -180,9 +180,7 @@ test("opens once from the cold loader without replaying the activation event", a
     .toBe(1);
 });
 
-test("uses a modal Material dialog with only two accessible, focus-trapped controls", async ({
-  page,
-}) => {
+test("keeps the toolbar and active thumbnail in the modal keyboard cycle", async ({ page }) => {
   const { dialog, nativeDialog } = await openLightbox(page);
   const toolbar = dialog.locator("[data-image-dialog-toolbar]");
   const informationButton = toolbar.locator("[data-image-information]");
@@ -202,18 +200,20 @@ test("uses a modal Material dialog with only two accessible, focus-trapped contr
   await expect(closeButton).toHaveAttribute("type", "button");
   await expect(closeButton).toHaveAttribute("data-tooltip-suppress-pointer-focus", "true");
   await expectPopoverOpen(page.locator("[data-site-tooltip-surface]"), false);
-  await expect(
-    dialog.locator(
-      "[data-image-zoom], [data-image-real-size], [data-image-previous], [data-image-next], md-menu",
-    ),
-  ).toHaveCount(0);
+  await expect(dialog.locator("[data-image-zoom], [data-image-real-size], md-menu")).toHaveCount(0);
 
   await expectFocusWithin(closeButton);
   await pressTabAndExpectFocus(closeButton, informationButton);
-  await pressTabAndExpectFocus(informationButton, closeButton);
-  await pressTabAndExpectFocus(closeButton, informationButton, "Shift+Tab");
-  await page.keyboard.press("Tab");
-  await expectFocusWithin(closeButton);
+  const selectedThumbnail = dialog.locator("[data-image-thumbnail][aria-current=true]");
+  await expect(selectedThumbnail).toHaveAttribute("data-image-thumbnail", "0");
+  const previous = dialog.getByRole("button", { name: "Image précédente" });
+  const next = dialog.getByRole("button", { name: "Image suivante" });
+  await pressTabAndExpectFocus(informationButton, previous);
+  await pressTabAndExpectFocus(previous, next);
+  await pressTabAndExpectFocus(next, selectedThumbnail);
+  await pressTabAndExpectFocus(selectedThumbnail, closeButton);
+  await pressTabAndExpectFocus(closeButton, selectedThumbnail, "Shift+Tab");
+  await pressTabAndExpectFocus(selectedThumbnail, closeButton);
   await informationButton.dispatchEvent("pointerdown", { button: 0, pointerType: "mouse" });
   await informationButton.locator("button").focus();
   await page.waitForTimeout(60);
@@ -647,166 +647,60 @@ test("supports gallery arrows and touch swipe while taps control the toolbar", a
     .poll(() => toolbar.evaluate((element) => getComputedStyle(element).transitionProperty))
     .toContain("border-radius");
 
-  await dialog.evaluate((element) => {
-    const testWindow = window as typeof window & {
-      __imageOutgoingMotion?: {
-        animationName: string;
-        ariaHidden: string | null;
-        classes: string[];
-      };
-    };
-    const recordOutgoingImage = () => {
-      const outgoing = element.querySelector<HTMLElement>(".site-image-dialog-image--outgoing");
-      if (!outgoing) return false;
-      testWindow.__imageOutgoingMotion = {
-        animationName: getComputedStyle(outgoing).animationName,
-        ariaHidden: outgoing.getAttribute("aria-hidden"),
-        classes: [...outgoing.classList],
-      };
-      return true;
-    };
-    const observer = new MutationObserver(() => {
-      if (recordOutgoingImage()) observer.disconnect();
-    });
-    observer.observe(element, { childList: true, subtree: true });
-    if (recordOutgoingImage()) observer.disconnect();
-  });
-
-  await page.keyboard.press("ArrowRight");
+  const rail = stage.locator("[data-image-dialog-rail]");
+  const outgoing = rail.locator(".site-image-dialog-image--outgoing");
+  await dialog.getByRole("button", { name: "Image suivante" }).click();
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
   await expect(nativeDialog).toHaveAccessibleName("Aperçu de l’image : konachan-382339.jpg");
-  await expect
-    .poll(() => image.evaluate((element) => getComputedStyle(element).animationName))
-    .toBe("site-image-dialog-enter-next");
-  const nextKeyframes = await page.evaluate((animationName) => {
-    const findKeyframes = (rules: CSSRuleList): CSSKeyframesRule | undefined => {
-      for (const rule of rules) {
-        if (rule instanceof CSSKeyframesRule && rule.name === animationName) return rule;
-
-        const nestedRules = (
-          rule as CSSRule & {
-            cssRules?: CSSRuleList;
-          }
-        ).cssRules;
-        if (!nestedRules) continue;
-
-        const keyframes = findKeyframes(nestedRules);
-        if (keyframes) return keyframes;
-      }
-      return undefined;
+  await expect(rail).toHaveCSS("animation-name", "site-image-dialog-slide-next");
+  await expect(rail).toHaveCSS("animation-duration", "0.65s");
+  await expect(outgoing).toHaveAttribute("aria-hidden", "true");
+  const frames = await rail.evaluate((element) => {
+    const incoming = element.querySelector<HTMLElement>("[data-image-dialog-image]")!;
+    const leaving = element.querySelector<HTMLElement>(".site-image-dialog-image--outgoing")!;
+    const motion = element.getAnimations()[0].effect as KeyframeEffect;
+    return {
+      trackWidth: element.clientWidth,
+      gap: incoming.offsetLeft - leaving.offsetLeft,
+      childOpacity: [getComputedStyle(incoming).opacity, getComputedStyle(leaving).opacity],
+      railUsesOnlyTransform: motion
+        .getKeyframes()
+        .every((frame) => frame.transform && !frame.opacity),
     };
-
-    for (const stylesheet of document.styleSheets) {
-      const keyframes = findKeyframes(stylesheet.cssRules);
-      if (!keyframes) continue;
-
-      return [...keyframes.cssRules].map((rule) => {
-        const keyframe = rule as CSSKeyframeRule;
-        return {
-          clipPath: keyframe.style.clipPath || undefined,
-          opacity: keyframe.style.opacity || undefined,
-          transform: keyframe.style.transform || undefined,
-        };
-      });
-    }
-    return [];
-  }, "site-image-dialog-enter-next");
-  const outgoingImage = dialog.locator(".site-image-dialog-image--outgoing");
-  const outgoingMotion = await page.evaluate(
-    () =>
-      (
-        window as typeof window & {
-          __imageOutgoingMotion?: {
-            animationName: string;
-            ariaHidden: string | null;
-            classes: string[];
-          };
-        }
-      ).__imageOutgoingMotion,
-  );
-  expect(outgoingMotion).toEqual({
-    animationName: "site-image-dialog-leave-next",
-    ariaHidden: "true",
-    classes: expect.arrayContaining(["site-image-dialog-image--outgoing", "is-leaving-next"]),
   });
-  expect(nextKeyframes.some((keyframe) => String(keyframe.transform).includes("100%"))).toBe(true);
-  expect(nextKeyframes.every((keyframe) => !String(keyframe.clipPath).includes("polygon"))).toBe(
-    true,
-  );
-  expect(nextKeyframes.every((keyframe) => keyframe.opacity === undefined)).toBe(true);
-  await expect(outgoingImage).toHaveCount(0, { timeout: 500 });
+  expect(frames).toEqual({
+    trackWidth: frames.trackWidth,
+    gap: frames.trackWidth,
+    childOpacity: ["1", "1"],
+    railUsesOnlyTransform: true,
+  });
+  await expect(outgoing).toHaveCount(0);
 
-  await image.evaluate((element) => {
-    const testWindow = window as typeof window & {
-      __imagePreviousMotion?: {
-        animationName: string;
-        enteringClassPreserved: boolean;
-        sameDirectionEventIgnored: boolean;
-        outgoingImagePreserved: boolean;
-      };
-    };
+  await rail.evaluate((element) => {
     const observer = new MutationObserver(() => {
-      if (!element.classList.contains("is-entering-previous")) return;
-
-      const animationName = getComputedStyle(element).animationName;
-      const stateIsPreserved = () =>
-        element.classList.contains("is-entering-previous") &&
-        Boolean(
-          element.parentElement?.querySelector(
-            ".site-image-dialog-image--outgoing.is-leaving-previous",
-          ),
+      if (element.getAttribute("data-direction") !== "previous") return;
+      for (const direction of ["previous", "next"]) {
+        element.dispatchEvent(
+          new AnimationEvent("animationend", {
+            animationName: `site-image-dialog-slide-${direction}`,
+            bubbles: true,
+          }),
         );
-      element.dispatchEvent(
-        new AnimationEvent("animationend", {
-          animationName: "site-image-dialog-enter-previous",
-          bubbles: true,
-        }),
-      );
-      const sameDirectionEventIgnored = stateIsPreserved();
-      element.dispatchEvent(
-        new AnimationEvent("animationend", {
-          animationName: "site-image-dialog-enter-next",
-          bubbles: true,
-        }),
-      );
-      testWindow.__imagePreviousMotion = {
-        animationName,
-        enteringClassPreserved: element.classList.contains("is-entering-previous"),
-        sameDirectionEventIgnored,
-        outgoingImagePreserved: Boolean(
-          element.parentElement?.querySelector(
-            ".site-image-dialog-image--outgoing.is-leaving-previous",
-          ),
+      }
+      element.setAttribute(
+        "data-test-early-end-ignored",
+        String(
+          element.getAttribute("data-direction") === "previous" &&
+            Boolean(element.querySelector(".site-image-dialog-image--outgoing")),
         ),
-      };
+      );
       observer.disconnect();
     });
-    observer.observe(element, { attributeFilter: ["class"], attributes: true });
+    observer.observe(element, { attributeFilter: ["data-direction"] });
   });
-  await page.keyboard.press("ArrowLeft");
+  await dialog.getByRole("button", { name: "Image précédente" }).click();
   await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          (
-            window as typeof window & {
-              __imagePreviousMotion?: {
-                animationName: string;
-                enteringClassPreserved: boolean;
-                sameDirectionEventIgnored: boolean;
-                outgoingImagePreserved: boolean;
-              };
-            }
-          ).__imagePreviousMotion,
-      ),
-    )
-    .toEqual({
-      animationName: "site-image-dialog-enter-previous",
-      enteringClassPreserved: true,
-      sameDirectionEventIgnored: true,
-      outgoingImagePreserved: true,
-    });
+  await expect(rail).toHaveAttribute("data-test-early-end-ignored", "true");
   await swipe(stage, "left");
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
   await swipe(stage, "right");
@@ -855,14 +749,65 @@ test("keeps rapid gallery navigation ordered while images decode", async ({ page
   const { dialog } = await openLightbox(page);
   const status = dialog.locator("[data-image-status]");
 
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("ArrowRight");
-  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
-  // WebKit may defer the second animation start while decoding both images.
-  // This asserts eventual cleanup without racing its rendering thread.
-  await expect(dialog.locator(".site-image-dialog-image--outgoing")).toHaveCount(0, {
-    timeout: 2_000,
+  await page.evaluate(() => {
+    const source = document.querySelectorAll<HTMLImageElement>(
+      ".site-prose img[data-image-dialog]",
+    );
+    const third = source[1].cloneNode() as HTMLImageElement;
+    const url = new URL(source[1].src);
+    url.searchParams.set("gallery-test", "third");
+    third.removeAttribute("srcset");
+    third.src = url.href;
+    third.alt = "Troisième image";
+    source[1].after(third);
   });
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveJSProperty("open", false);
+  await page.locator(SOURCE_IMAGE_SELECTOR).first().click();
+  await expect(status).toHaveText(/^Image 1 sur 3/);
+
+  await page.evaluate(() => {
+    const NativeImage = window.Image;
+    let firstRequest = true;
+    const galleryWindow = window as Window & { releaseGalleryTestDecode?: () => void };
+    const source = Object.getOwnPropertyDescriptor(HTMLImageElement.prototype, "src");
+    window.Image = function DelayedGalleryImage() {
+      const image = new NativeImage();
+      if (!source?.set || !firstRequest) return image;
+      firstRequest = false;
+      Object.defineProperty(image, "src", {
+        configurable: true,
+        get: () => source.get?.call(image),
+        set: (value: string) => {
+          galleryWindow.releaseGalleryTestDecode = () => source.set?.call(image, value);
+        },
+      });
+      // A new image without a source reports complete; don't let the probe
+      // settle before we explicitly provide the deferred source.
+      Object.defineProperty(image, "complete", {
+        configurable: true,
+        get: () => false,
+      });
+      return image;
+    } as unknown as typeof Image;
+  });
+
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => page.evaluate(() => "releaseGalleryTestDecode" in window)).toBe(true);
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText("Image 3 sur 3 : Troisième image");
+  await expect(dialog.locator("[data-image-thumbnail][aria-current=true]")).toHaveAttribute(
+    "data-image-thumbnail",
+    "2",
+  );
+  await page.evaluate(() => {
+    const release = (window as Window & { releaseGalleryTestDecode?: () => void })
+      .releaseGalleryTestDecode;
+    if (!release) throw new Error("Missing delayed gallery request");
+    release();
+  });
+  await expect(dialog.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+  await expect(status).toHaveText("Image 3 sur 3 : Troisième image");
 });
 
 test("does not commit a decoded gallery image after closing starts", async ({ page }) => {

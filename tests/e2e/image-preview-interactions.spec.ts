@@ -11,9 +11,182 @@ import {
   openLightbox,
   swipe,
   mouseDrag,
-  trackpadSwipe,
   trackpadWheel,
 } from "./image-preview-fixture";
+
+test("selects gallery thumbnails without moving the toolbar or the page", async ({ page }) => {
+  const { dialog } = await openLightbox(page);
+  const strip = dialog.getByRole("group", { name: "Miniatures de la galerie" });
+  const first = strip.getByRole("button", { name: /^Image 1 :/ });
+  const second = strip.getByRole("button", { name: /^Image 2 :/ });
+  const toolbar = dialog.locator("[data-image-dialog-toolbar]");
+  const position = await toolbar.boundingBox();
+  const scrollY = await page.evaluate(() => window.scrollY);
+
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(first.locator("img")).toHaveCSS("object-fit", "cover");
+  await expect(second.locator("img")).toHaveCSS("object-fit", "cover");
+  await expect(second.locator("img")).toHaveCSS("border-radius", "3px");
+  await expect(second).toHaveAttribute("tabindex", "-1");
+  await second.click();
+  await expect(second).toHaveAttribute("aria-current", "true");
+  await expect(second.locator("img")).toHaveCSS("object-fit", "cover");
+  await expect(first.locator("img")).toHaveCSS("object-fit", "cover");
+  await expect(first).not.toHaveAttribute("aria-current");
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 2 sur 2/);
+
+  await second.focus();
+  await page.keyboard.press("ArrowLeft");
+  await expect(first).toBeFocused();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 1 sur 2/);
+  expect(await toolbar.boundingBox()).toEqual(position);
+  expect(await page.evaluate(() => window.scrollY)).toBe(scrollY);
+});
+
+test("loads small gallery thumbnails without changing the displayed original", async ({ page }) => {
+  await page.goto("/posts/gaia-voie-lactee-memoire-scientifique", {
+    waitUntil: "domcontentloaded",
+  });
+  const first = page.locator(SOURCE_IMAGE_SELECTOR).first();
+  await expect(first).toHaveAttribute("aria-haspopup", "dialog");
+  await first.click();
+  const dialog = page.locator(DIALOG_SELECTOR);
+  const thumbnails = dialog.getByRole("group", { name: "Miniatures de la galerie" }).locator("img");
+
+  await expect(thumbnails).toHaveCount(3);
+  await expect
+    .poll(() =>
+      thumbnails.evaluateAll((images) =>
+        images.map((image) => (image as HTMLImageElement).naturalWidth),
+      ),
+    )
+    .toEqual([160, 160, 160]);
+  await expect(dialog.locator("[data-image-dialog-image]")).toHaveJSProperty("naturalWidth", 2000);
+});
+
+test("previews the centered thumbnail during filmstrip scrolling without sliding the main image", async ({
+  page,
+  browserName,
+  isMobile,
+}) => {
+  await page.goto("/posts/gaia-voie-lactee-memoire-scientifique", {
+    waitUntil: "domcontentloaded",
+  });
+  await page.locator(".site-motion-trigger").click();
+  const firstSource = page.locator(SOURCE_IMAGE_SELECTOR).first();
+  await expect(firstSource).toHaveAttribute("aria-haspopup", "dialog");
+  await firstSource.click();
+  const dialog = page.locator(DIALOG_SELECTOR);
+  const strip = dialog.getByRole("group", { name: "Miniatures de la galerie" });
+  const first = strip.getByRole("button", { name: /^Image 1 :/ });
+  const middle = strip.getByRole("button", { name: /^Image 2 :/ });
+  const last = strip.getByRole("button", { name: /^Image 3 :/ });
+  const rail = dialog.locator("[data-image-dialog-rail]");
+
+  await expect(strip).toHaveCSS("height", "62px");
+  await expect
+    .poll(() =>
+      strip.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        return Math.abs(bounds.bottom - (window.visualViewport?.height ?? innerHeight));
+      }),
+    )
+    .toBeLessThan(1);
+  await expect
+    .poll(() =>
+      strip.evaluate((element) => {
+        const bounds = element.getBoundingClientRect();
+        const active = element.querySelector("[aria-current=true]")!.getBoundingClientRect();
+        return Math.abs(active.left + active.width / 2 - (bounds.left + bounds.width / 2));
+      }),
+    )
+    .toBeLessThan(2);
+  await expect(last).toHaveCSS("width", "22px");
+  await expect(last).toHaveCSS("height", "44px");
+  await expect
+    .poll(async () => {
+      const [left, right] = await Promise.all([middle.boundingBox(), last.boundingBox()]);
+      return left && right ? right.x - left.x - left.width : null;
+    })
+    .toBe(3);
+  const box = (await strip.boundingBox())!;
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const position = await strip.evaluate((element) => element.scrollLeft);
+
+  await page.mouse.move(centerX, centerY);
+  if (browserName === "webkit" && isMobile) {
+    await strip.dispatchEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
+  } else {
+    await page.mouse.wheel(120, 0);
+  }
+  await expect
+    .poll(() => strip.evaluate((element) => element.scrollLeft))
+    .toBeGreaterThan(position);
+  const status = dialog.locator("[data-image-status]");
+  await expect(status).toHaveText(/^Image 3 sur 3/);
+  await expect(last).toHaveAttribute("aria-current", "true");
+  await expect(rail).not.toHaveAttribute("data-direction");
+
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  expect(await trackpadWheel(stage, -120, 0)).toBe(false);
+  expect(await trackpadWheel(stage, 0, -120)).toBe(false);
+  await expect(status).toHaveText(/^Image 3 sur 3/);
+
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  await page.mouse.move(centerX + 95, centerY, { steps: 4 });
+  await expect(status).toHaveText(/^Image 1 sur 3/);
+  await expect(last).toHaveAttribute("aria-current", "true");
+  await expect(rail).not.toHaveAttribute("data-direction");
+  await page.mouse.up();
+  await expect(first).toHaveAttribute("aria-current", "true");
+  await expect(status).toHaveText(/^Image 1 sur 3/);
+  await expect(rail).not.toHaveAttribute("data-direction");
+});
+
+test("changes photos with keyboard arrows without starting a slide", async ({ page }) => {
+  await page.locator(".site-motion-trigger").click();
+  const { dialog } = await openLightbox(page);
+  const rail = dialog.locator("[data-image-dialog-rail]");
+  const status = dialog.locator("[data-image-status]");
+
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(/^Image 2 sur 2/);
+  await expect(rail).not.toHaveAttribute("data-direction");
+  await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+
+  const previous = dialog.getByRole("button", { name: "Image précédente" });
+  await previous.focus();
+  await page.keyboard.press("Enter");
+  await expect(status).toHaveText(/^Image 1 sur 2/);
+  await expect(rail).not.toHaveAttribute("data-direction");
+});
+
+test("skips a slide during rapid pointer clicks and animates again after a pause", async ({
+  page,
+}) => {
+  await page.locator(".site-motion-trigger").click();
+  const { dialog } = await openLightbox(page);
+  const rail = dialog.locator("[data-image-dialog-rail]");
+  const status = dialog.locator("[data-image-status]");
+  const next = dialog.getByRole("button", { name: "Image suivante" });
+
+  await next.click();
+  await expect(rail).toHaveAttribute("data-direction", "next");
+  await expect(status).toHaveText(/^Image 2 sur 2/);
+
+  await next.click();
+  await expect(status).toHaveText(/^Image 1 sur 2/);
+  await expect(rail).not.toHaveAttribute("data-direction");
+  await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+
+  await page.waitForTimeout(800);
+  await next.click();
+  await expect(status).toHaveText(/^Image 2 sur 2/);
+  await expect(rail).toHaveAttribute("data-direction", "next");
+});
 
 test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browser", async ({
   page,
@@ -32,8 +205,8 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
   await mouseDrag(page, stage, -180, 0);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 
-  await trackpadSwipe(stage, -100);
-  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+  expect(await trackpadWheel(stage, -100, 0)).toBe(false);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 
   let restoreBrowserZoom: () => Promise<void>;
   if (browserName !== "chromium") {
@@ -86,7 +259,7 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
 
   await mouseDrag(page, stage, 120, 0);
   await swipe(stage, "left");
-  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
   await expect(image).not.toHaveAttribute("style", /translate3d/);
 
   await stage.evaluate((element) => {
@@ -109,7 +282,7 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
     .poll(() => image.evaluate((element) => (element as HTMLElement).style.transform))
     .toBe("");
 
-  await trackpadSwipe(stage, 100);
+  expect(await trackpadWheel(stage, -100, 0)).toBe(false);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 });
 

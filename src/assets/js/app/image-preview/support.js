@@ -5,7 +5,8 @@ export const DOUBLE_TAP_MS = 280;
 export const CHECK_ICON = "\uE5CA";
 export const FULLSCREEN_EXIT_ICON = "\uE5D1";
 export const FULLSCREEN_ICON = "\uE5D0";
-export const GALLERY_MOTION_DURATION_MS = 320;
+export const GALLERY_MOTION_DURATION_MS = 650;
+export const GALLERY_ARROW_REPEAT_MS = 750;
 const HISTORY_STATE_KEY = "__siteImageDialog";
 export const IMAGE_DIALOG_SCRIM_OPACITY = 0.82;
 export const INFORMATION_LOADING_DELAY_MS = 200;
@@ -23,9 +24,6 @@ export const SWIPE_DURATION_MS = 900;
 export const SWIPE_VELOCITY = 0.45;
 export const TAP_DISTANCE = 10;
 export const TAP_DURATION_MS = 360;
-export const TRACKPAD_SWIPE_DISTANCE = 72;
-export const TRACKPAD_SWIPE_LOCK_MS = 420;
-export const TRACKPAD_SWIPE_RESET_MS = 180;
 export const ZOOM_GESTURE_COOLDOWN_MS = 240;
 // Pinch zoom can settle slightly above 1. Hysteresis avoids flickering between
 // panning and dismissal near the resting scale.
@@ -179,22 +177,31 @@ export function restoreInlineStyle(style, property, value) {
 export function decodeImageSource(src) {
   return new Promise((resolve) => {
     const image = new Image();
-    let settled = false;
-    const finish = (loaded) => {
-      if (settled) return;
-      settled = true;
-      resolve(loaded);
+    let decoding = false;
+    const finish = (result) => {
+      image.onload = null;
+      image.onerror = null;
+      resolve(result);
+    };
+    const prepare = async () => {
+      if (decoding) return;
+      decoding = true;
+      if (!image.naturalWidth) {
+        finish(null);
+        return;
+      }
+      try {
+        await image.decode?.();
+      } catch {
+        // Some engines reject decode for an image they can still render.
+      }
+      finish(image);
     };
 
     image.decoding = "async";
-    image.onload = async () => {
-      try {
-        await image.decode?.();
-      } catch {}
-      finish(true);
-    };
-    image.onerror = () => finish(false);
+    image.onload = prepare;
+    image.onerror = () => finish(null);
     image.src = src;
-    if (image.complete) queueMicrotask(() => finish(image.naturalWidth > 0));
+    if (image.complete) queueMicrotask(prepare);
   });
 }

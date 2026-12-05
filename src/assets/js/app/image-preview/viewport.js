@@ -46,10 +46,14 @@ export const withImagePreviewViewport = (Base) =>
       return anchor;
     }
 
+    handleViewportScroll = () => {
+      if (this.isOpen && !this.isClosing && this.isBrowserZoomed()) this.syncZoomViewport();
+    };
+
     handleViewportChange = () => {
+      if (!this.isOpen || this.isClosing) return;
       const wasZoomed = this.isBrowserZoomed();
       this.syncBrowserZoomState();
-      if (!this.isOpen || this.isClosing) return;
       const zoomed = this.isBrowserZoomed();
       if (zoomed !== wasZoomed) {
         this.renderRequest += 1;
@@ -58,12 +62,10 @@ export const withImagePreviewViewport = (Base) =>
         if (!zoomed) {
           this.nativeGestureActive = false;
           this.zoomGestureCooldownUntil = performance.now() + ZOOM_GESTURE_COOLDOWN_MS;
-          this.trackpadSwipeLockedUntil = this.zoomGestureCooldownUntil;
         }
         this.clearGesturePreview();
       }
       this.syncZoomViewport();
-      this.trackpadSwipeDelta = 0;
     };
 
     syncZoomViewport() {

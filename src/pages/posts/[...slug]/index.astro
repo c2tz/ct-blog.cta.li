@@ -6,13 +6,13 @@ import PostGitDates from "@/components/post/post-git-dates.astro";
 import PostContent from "@/components/post/post-content.astro";
 import Layout from "@/layouts/site-layout.astro";
 import "@/assets/css/components/code-block.scss";
-import "@/assets/css/components/_image-dialog.scss";
 import "@/assets/css/content/footnotes.scss";
 import "@/assets/css/content/material-shortcodes.scss";
 import "@/assets/css/content/post-meta.scss";
 import "@/assets/css/content/prose.scss";
 import "@/assets/css/content/video-player.scss";
 import { isListedBlogPost } from "@/lib/blog-posts";
+import { getBlogImageThumbnails } from "@/lib/blog-image-thumbnails";
 import { getContentEntryGitDates, hasDistinctModification } from "@/lib/git-dates.mjs";
 import { createTitleSortRanks } from "@/lib/search-title-order.mjs";
 import { SITE_GISCUS_CONFIG } from "@/site-config";
@@ -33,6 +33,10 @@ type Props = CollectionEntry<"blog"> & { titleSortRank: number };
 
 const post = Astro.props;
 const { Content, headings } = await render(post);
+const thumbnailSources = await getBlogImageThumbnails(
+  post.filePath,
+  post.rendered?.metadata?.imagePaths,
+);
 const headingIds = createPostHeadingIds(headings);
 const gitDates = getContentEntryGitDates("blog", post);
 const isListed = isListedBlogPost(post);
@@ -85,6 +89,7 @@ const postStructuredData = {
   <Fragment slot="content">
     <article
       class="post"
+      data-image-thumbnail-sources={thumbnailSources}
       data-pagefind-body={isListed ? true : undefined}
       data-pagefind-ignore={isListed ? undefined : "all"}
       data-pagefind-meta={`url:/posts/${post.id}`}

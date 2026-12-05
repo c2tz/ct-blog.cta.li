@@ -1,3 +1,4 @@
+import imagePreviewStyles from "@/assets/css/components/_image-dialog.scss?inline";
 import "@/assets/js/material-web/image-preview.js";
 import {
   IMAGE_DIALOG_OPEN_ANIMATION,
@@ -36,7 +37,12 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.abortController = new AbortController();
     this.shell = requiredElement(dialog, "[data-image-dialog-shell]");
     this.stage = requiredElement(dialog, "[data-image-dialog-stage]");
+    this.rail = requiredElement(dialog, "[data-image-dialog-rail]");
     this.image = requiredElement(dialog, "[data-image-dialog-image]");
+    this.filmstrip = requiredElement(dialog, "[data-image-dialog-filmstrip]");
+    this.arrows = requiredElement(dialog, "[data-image-dialog-arrows]");
+    this.previousButton = requiredElement(this.arrows, "[data-image-previous]");
+    this.nextButton = requiredElement(this.arrows, "[data-image-next]");
     this.toolbar = requiredElement(dialog, "[data-image-dialog-toolbar]");
     this.informationButton = requiredElement(dialog, "[data-image-information]");
     this.closeButton = requiredElement(dialog, "[data-image-close]");
@@ -85,9 +91,6 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.gestureScrimOpacity = undefined;
     this.swipeDismissActive = false;
     this.swipeDismissScrimOpacity = undefined;
-    this.trackpadSwipeDelta = 0;
-    this.trackpadSwipeLastTime = 0;
-    this.trackpadSwipeLockedUntil = 0;
     this.nativeGestureActive = false;
     this.zoomGestureCooldownUntil = 0;
     this.renderRequest = 0;
@@ -140,17 +143,50 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.stage.addEventListener("pointercancel", this.handlePointerCancel, options);
     this.stage.addEventListener("lostpointercapture", this.handlePointerCancel, options);
     this.stage.addEventListener("dblclick", this.handleDoubleClick, { ...options, passive: true });
-    this.stage.addEventListener("wheel", this.handleWheel, { ...options, passive: false });
+    this.stage.addEventListener("wheel", this.handleWheel, { ...options, passive: true });
     this.toolbar.addEventListener("pointerdown", this.handleToolbarPointerDown, options);
     this.toolbar.addEventListener("pointermove", this.handleToolbarPointerMove, options);
     this.toolbar.addEventListener("pointerup", this.handleToolbarPointerUp, options);
     this.toolbar.addEventListener("pointercancel", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("lostpointercapture", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("keydown", this.handleToolbarKeydown, options);
-    this.image.addEventListener("load", this.handleImageLoad, options);
+    this.filmstrip.addEventListener("click", this.handleThumbnailClick, options);
+    this.filmstrip.addEventListener("wheel", this.handleFilmstripWheel, {
+      ...options,
+      passive: false,
+    });
+    this.filmstrip.addEventListener("scroll", this.handleFilmstripScroll, {
+      ...options,
+      passive: true,
+    });
+    this.filmstrip.addEventListener("pointerdown", this.handleFilmstripPointerDown, options);
+    this.filmstrip.addEventListener("pointermove", this.handleFilmstripPointerMove, options);
+    this.filmstrip.addEventListener("pointerup", this.handleFilmstripPointerEnd, options);
+    this.filmstrip.addEventListener("pointercancel", this.handleFilmstripPointerEnd, options);
+    this.filmstrip.addEventListener("lostpointercapture", this.handleFilmstripPointerEnd, options);
+    this.previousButton.addEventListener(
+      "click",
+      (event) => this.handleGalleryArrowClick("previous", event.detail > 0),
+      options,
+    );
+    this.nextButton.addEventListener(
+      "click",
+      (event) => this.handleGalleryArrowClick("next", event.detail > 0),
+      options,
+    );
+    this.stage.addEventListener(
+      "load",
+      (event) => {
+        if (event.target === this.image) this.handleImageLoad();
+      },
+      { ...options, capture: true },
+    );
     window.addEventListener("resize", this.handleViewportChange, options);
     window.visualViewport?.addEventListener("resize", this.handleViewportChange, options);
-    window.visualViewport?.addEventListener("scroll", this.handleViewportChange, options);
+    window.visualViewport?.addEventListener("scroll", this.handleViewportScroll, {
+      ...options,
+      passive: true,
+    });
 
     this.informationDialog.addEventListener("cancel", this.handleInformationCancel, options);
     this.informationDialog.addEventListener("closed", this.handleInformationClosed, options);
@@ -178,7 +214,11 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   }
 
   syncMotionPreference = () => {
-    if (!areSiteAnimationsEnabled()) this.cancelImageMotion();
+    const enabled = areSiteAnimationsEnabled();
+    if (!enabled) {
+      this.cancelImageMotion();
+      this.cancelThumbnailTransitions();
+    }
     initMaterialMotion();
   };
 
@@ -226,7 +266,13 @@ class ImagePreviewController extends ImagePreviewControllerBase {
                 this.shareButton,
                 this.fullscreenButton,
               ]
-            : [this.informationButton, this.closeButton],
+            : [
+                this.informationButton,
+                this.previousButton,
+                this.nextButton,
+                this.activeThumbnail,
+                this.closeButton,
+              ],
         );
       }
       return;
@@ -307,10 +353,10 @@ class ImagePreviewController extends ImagePreviewControllerBase {
 
     if (event.key === "ArrowLeft") {
       event.preventDefault();
-      this.previous();
+      this.previous(false);
     } else if (event.key === "ArrowRight") {
       event.preventDefault();
-      this.next();
+      this.next(false);
     }
   };
 
@@ -353,7 +399,8 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   cycleKeyboardFocus(event, candidates) {
     const controls = candidates.filter(
       (control) =>
-        control.isConnected &&
+        control?.isConnected &&
+        control.getClientRects().length > 0 &&
         !control.hidden &&
         !control.hasAttribute("hidden") &&
         !control.hasAttribute("disabled") &&
@@ -389,6 +436,12 @@ async function initImagePreviewDialog() {
     activeController?.destroy();
     activeController = undefined;
     return;
+  }
+  if (!document.head.querySelector("style[data-image-preview-styles]")) {
+    const styles = document.createElement("style");
+    styles.dataset.imagePreviewStyles = "";
+    styles.textContent = imagePreviewStyles;
+    document.head.append(styles);
   }
   if (activeController?.dialog === dialog) return activeController;
   if (pendingDialog === dialog) return undefined;

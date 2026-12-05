@@ -14,9 +14,6 @@ import {
   SWIPE_VELOCITY,
   TAP_DISTANCE,
   TAP_DURATION_MS,
-  TRACKPAD_SWIPE_DISTANCE,
-  TRACKPAD_SWIPE_LOCK_MS,
-  TRACKPAD_SWIPE_RESET_MS,
   ZOOM_GESTURE_COOLDOWN_MS,
   distanceBetween,
   clamp,
@@ -208,7 +205,6 @@ export const withImagePreviewGestures = (Base) =>
       this.clearGesturePreview();
       this.clearTapTimer();
       this.lastTap = undefined;
-      this.trackpadSwipeDelta = 0;
     };
 
     handleNativeGestureEnd = () => {
@@ -221,44 +217,10 @@ export const withImagePreviewGestures = (Base) =>
     };
 
     handleWheel = (event) => {
-      if (!this.isOpen || this.isClosing || this.informationOpen) return;
+      if (!this.isOpen || this.isClosing || this.informationOpen || !event.ctrlKey) return;
 
-      this.syncBrowserZoomState();
-      if (event.ctrlKey) {
-        this.trackpadSwipeDelta = 0;
-        requestAnimationFrame(this.handleViewportChange);
-        window.setTimeout(this.handleViewportChange, 120);
-        return;
-      }
-
-      if (this.isBrowserZoomed()) {
-        this.trackpadSwipeDelta = 0;
-        return;
-      }
-
-      if (this.gestureNavigationBlocked()) {
-        this.trackpadSwipeDelta = 0;
-        return;
-      }
-
-      if (this.items.length <= 1 || Math.abs(event.deltaX) <= Math.abs(event.deltaY) * 1.1) return;
-
-      event.preventDefault();
-      const now = performance.now();
-      if (now - this.trackpadSwipeLastTime > TRACKPAD_SWIPE_RESET_MS) {
-        this.trackpadSwipeDelta = 0;
-      }
-      this.trackpadSwipeLastTime = now;
-      if (now < this.trackpadSwipeLockedUntil) return;
-
-      this.trackpadSwipeDelta += event.deltaX;
-      if (Math.abs(this.trackpadSwipeDelta) < TRACKPAD_SWIPE_DISTANCE) return;
-
-      const direction = Math.sign(this.trackpadSwipeDelta);
-      this.trackpadSwipeDelta = 0;
-      this.trackpadSwipeLockedUntil = now + TRACKPAD_SWIPE_LOCK_MS;
-      if (direction > 0) this.next();
-      else this.previous();
+      requestAnimationFrame(this.handleViewportChange);
+      window.setTimeout(this.handleViewportChange, 120);
     };
 
     handleImageLoad = () => {
@@ -472,6 +434,8 @@ export const withImagePreviewGestures = (Base) =>
       this.controlsVisible = visible;
       this.toolbar.classList.toggle("is-hidden", !visible);
       this.toolbar.classList.toggle("is-closing", closing);
+      this.filmstrip.toggleAttribute("inert", !visible);
+      this.arrows.toggleAttribute("inert", !visible);
       this.toolbar.toggleAttribute("inert", !visible);
       if (visible) this.toolbar.removeAttribute("aria-hidden");
       else this.toolbar.setAttribute("aria-hidden", "true");

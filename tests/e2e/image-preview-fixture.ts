@@ -154,24 +154,6 @@ export async function mouseDrag(page: Page, stage: Locator, deltaX: number, delt
   await page.mouse.up();
 }
 
-export async function trackpadSwipe(stage: Locator, deltaX: number) {
-  await stage.evaluate((element, wheelDeltaX) => {
-    // A physical trackpad emits one burst on the browser thread. Keeping both
-    // halves in the same task prevents an overloaded test runner from adding
-    // more than TRACKPAD_SWIPE_RESET_MS between otherwise contiguous events.
-    for (let index = 0; index < 2; index += 1) {
-      element.dispatchEvent(
-        new WheelEvent("wheel", {
-          bubbles: true,
-          cancelable: true,
-          deltaMode: WheelEvent.DOM_DELTA_PIXEL,
-          deltaX: wheelDeltaX / 2,
-        }),
-      );
-    }
-  }, deltaX);
-}
-
 export async function trackpadWheel(
   stage: Locator,
   deltaX: number,
@@ -237,6 +219,18 @@ export const test = base.extend<{ browserPage: Page }>({
       .poll(() => page.evaluate(() => document.documentElement.dataset.appReady))
       .toBe("true");
     await use(page);
-    expect(runtimeMessages, "browser console warnings and errors").toEqual([]);
+    const isFirefox = page.context().browser()?.browserType().name() === "firefox";
+    const unexpectedMessages = runtimeMessages.filter(
+      (message) =>
+        !(
+          isFirefox &&
+          /mathvariant='bold(?:-italic)?'/.test(message) &&
+          message.includes("MathML elements is deprecated") &&
+          message.includes("/posts/gaia-voie-lactee-memoire-scientifique")
+        ),
+    );
+    // The existing KaTeX markup in Gaia triggers this Firefox diagnostic
+    // before the viewer is opened. Do not ignore other runtime messages.
+    expect(unexpectedMessages, "browser console warnings and errors").toEqual([]);
   },
 });

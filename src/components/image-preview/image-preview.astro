@@ -14,14 +14,33 @@ const SHARE_ICON = "\uE80D";
 >
   <div slot="content" class="site-image-dialog-shell" data-image-dialog-shell>
     <div class="site-image-dialog-stage" data-image-dialog-stage>
-      <img
-        class="site-image-dialog-image"
-        data-image-dialog-image
-        alt=""
-        decoding="async"
-        draggable="false"
-      />
+      <div class="site-image-dialog-rail" data-image-dialog-rail>
+        <img
+          class="site-image-dialog-image"
+          data-image-dialog-image
+          alt=""
+          decoding="async"
+          draggable="false"
+        />
+      </div>
     </div>
+
+    <div class="site-image-dialog-arrows" data-image-dialog-arrows hidden>
+      <md-icon-button type="button" aria-label="Image précédente" data-image-previous>
+        <md-icon aria-hidden="true">&#xE5CB;</md-icon>
+      </md-icon-button>
+      <md-icon-button type="button" aria-label="Image suivante" data-image-next>
+        <md-icon aria-hidden="true">&#xE5CC;</md-icon>
+      </md-icon-button>
+    </div>
+
+    <div
+      class="site-image-dialog-filmstrip"
+      role="group"
+      aria-label="Miniatures de la galerie"
+      data-image-dialog-filmstrip
+      hidden
+    ></div>
 
     <div
       class="site-image-dialog-toolbar"
@@ -56,11 +75,16 @@ const SHARE_ICON = "\uE80D";
       </md-icon-button>
     </div>
 
-    <span id="site-image-dialog-toolbar-help" class="sr-only"
-      >La barre de commandes peut être déplacée avec Option ou Alt et les touches fléchées.</span
-    >
+    <span id="site-image-dialog-toolbar-help" class="sr-only">
+      La barre de commandes peut être déplacée avec Option ou Alt et les touches fléchées.
+    </span>
 
-    <span class="sr-only" role="status" aria-live="polite" aria-atomic="true" data-image-status
+    <span
+      class="sr-only"
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+      data-image-status
     ></span>
   </div>
 </md-dialog>
@@ -88,28 +112,50 @@ const SHARE_ICON = "\uE80D";
     </header>
 
     <dl class="site-image-information-list">
-      <div><dt>Nom</dt><dd data-image-info-name></dd></div>
-      <div><dt>Format affiché</dt><dd data-image-info-type></dd></div>
       <div>
-        <dt>Taille chargée</dt><dd role="status" aria-live="polite" data-image-info-size></dd>
+        <dt>Nom</dt>
+        <dd data-image-info-name></dd>
       </div>
-      <div><dt>Dimensions</dt><dd data-image-info-dimensions></dd></div>
-      <div><dt>Ajoutée le</dt><dd data-image-info-created></dd></div>
-      <div><dt>Modifiée le</dt><dd data-image-info-modified></dd></div>
+      <div>
+        <dt>Format affiché</dt>
+        <dd data-image-info-type></dd>
+      </div>
+      <div>
+        <dt>Taille chargée</dt>
+        <dd role="status" aria-live="polite" data-image-info-size></dd>
+      </div>
+      <div>
+        <dt>Dimensions</dt>
+        <dd data-image-info-dimensions></dd>
+      </div>
+      <div>
+        <dt>Ajoutée le</dt>
+        <dd data-image-info-created></dd>
+      </div>
+      <div>
+        <dt>Modifiée le</dt>
+        <dd data-image-info-modified></dd>
+      </div>
     </dl>
   </section>
 
   <div slot="actions" class="site-image-information-actions">
     <md-text-button type="button" data-image-download>
-      <md-icon slot="icon" aria-hidden="true">{DOWNLOAD_ICON}</md-icon>
+      <md-icon slot="icon" aria-hidden="true">
+        {DOWNLOAD_ICON}
+      </md-icon>
       Télécharger
     </md-text-button>
     <md-text-button type="button" data-image-share>
-      <md-icon slot="icon" aria-hidden="true">{SHARE_ICON}</md-icon>
+      <md-icon slot="icon" aria-hidden="true">
+        {SHARE_ICON}
+      </md-icon>
       <span data-image-share-label>Partager</span>
     </md-text-button>
     <md-text-button type="button" data-image-fullscreen hidden>
-      <md-icon slot="icon" aria-hidden="true">{FULLSCREEN_ICON}</md-icon>
+      <md-icon slot="icon" aria-hidden="true">
+        {FULLSCREEN_ICON}
+      </md-icon>
       <span data-image-fullscreen-label>Plein écran</span>
     </md-text-button>
     <span
@@ -117,7 +163,8 @@ const SHARE_ICON = "\uE80D";
       role="status"
       aria-live="polite"
       aria-atomic="true"
-      data-image-action-status></span>
+      data-image-action-status
+    ></span>
   </div>
 </md-dialog>
 

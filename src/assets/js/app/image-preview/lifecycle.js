@@ -58,12 +58,18 @@ export const withImagePreviewLifecycle = (Base) =>
       this.activePointers.clear();
       this.hadMultiPointerGesture = false;
       this.pointerGesture = undefined;
-      this.trackpadSwipeDelta = 0;
       this.nativeGestureActive = false;
       this.zoomGestureCooldownUntil = 0;
       this.resetView();
       this.resetToolbarPosition();
       this.status.textContent = "";
+      this.resetFilmstripInteraction();
+      this.cancelThumbnailTransitions();
+      this.filmstrip.replaceChildren();
+      this.filmstrip.hidden = true;
+      this.arrows.hidden = true;
+      this.activeThumbnail = undefined;
+      this.shell.removeAttribute("data-image-gallery");
       this.isOpen = false;
       this.isClosing = false;
       this.fullscreenFallback = false;
@@ -80,6 +86,7 @@ export const withImagePreviewLifecycle = (Base) =>
     }
 
     cancelImageMotion() {
+      this.queuedGalleryMove = undefined;
       if (this.imageMotionFrame) cancelAnimationFrame(this.imageMotionFrame);
       if (this.imageMotionCleanup) this.imageMotionCleanup();
       else if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
@@ -90,11 +97,8 @@ export const withImagePreviewLifecycle = (Base) =>
       this.gestureSettleTimer = undefined;
       this.outgoingImage?.remove();
       this.outgoingImage = undefined;
-      this.image.classList.remove(
-        "is-entering-next",
-        "is-entering-previous",
-        "is-gesture-settling",
-      );
+      this.rail.removeAttribute("data-direction");
+      this.image.classList.remove("is-awaiting-motion", "is-gesture-settling");
     }
 
     pushHistoryEntry() {
@@ -172,6 +176,8 @@ export const withImagePreviewLifecycle = (Base) =>
 
     destroy() {
       this.abortController.abort();
+      this.resetFilmstripInteraction();
+      this.cancelThumbnailTransitions();
       this.cancelImageMotion();
       this.clearTapTimer();
       this.resetToolbarPosition();
