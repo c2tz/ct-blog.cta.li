@@ -3,6 +3,7 @@ import { clamp } from "./support.js";
 
 const MAX_ZOOM = 8;
 const TAP_ZOOM = 2.5;
+const TRACKPAD_ZOOM_SENSITIVITY = 0.01;
 const ORIGIN = { x: 0, y: 0, scale: 1 };
 
 const center = (a, b) => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
@@ -14,6 +15,7 @@ export class PhotoZoom {
   points = new Map();
   claimed = false;
   gesture = undefined;
+  desktopPinch = undefined;
   animation = undefined;
 
   constructor(viewer, controls, signal) {
@@ -24,9 +26,11 @@ export class PhotoZoom {
     this.plus = controls.querySelector("[data-photo-zoom-in]");
     this.range = controls.querySelector("input");
     const options = { signal, capture: true };
-    this.stage.addEventListener("gesturestart", this.suppressNativePinch, options);
-    this.stage.addEventListener("gesturechange", this.suppressNativePinch, options);
-    this.stage.addEventListener("gestureend", this.suppressNativePinch, options);
+    const zoomOptions = { ...options, passive: false };
+    this.stage.addEventListener("wheel", this.handleTrackpadWheel, zoomOptions);
+    this.stage.addEventListener("gesturestart", this.handleGestureEvent, zoomOptions);
+    this.stage.addEventListener("gesturechange", this.handleGestureEvent, zoomOptions);
+    this.stage.addEventListener("gestureend", this.handleGestureEvent, zoomOptions);
     this.stage.addEventListener("pointerdown", this.down, options);
     this.stage.addEventListener("pointermove", this.move, options);
     this.stage.addEventListener("pointerup", this.up, options);
@@ -134,6 +138,7 @@ export class PhotoZoom {
     this.points.clear();
     this.claimed = false;
     this.gesture = undefined;
+    this.desktopPinch = undefined;
     this.animation?.cancel();
     this.animation = undefined;
     this.state = { ...ORIGIN };
@@ -152,21 +157,28 @@ export class PhotoZoom {
     this.commit({ x: matrix.m41, y: matrix.m42, scale: matrix.m11 });
   }
 
-  setScale(requested, at = this.geometry().center, animate = false) {
+  setScale(requested, at, animate = false) {
     if (this.viewer.isBrowserZoomed()) return;
     this.stopAnimation();
     const scale = clamp(requested, 1, MAX_ZOOM);
-    const midpoint = this.geometry().center;
+    const geometry = this.geometry();
+    const midpoint = geometry.center;
+    at ??= midpoint;
     const factor = scale / this.state.scale;
     this.viewer.cancelImageMotion();
     this.viewer.clearGesturePreview();
     this.commit(
-      this.bound({
-        scale,
-        x: at.x - midpoint.x - (at.x - midpoint.x - this.state.x) * factor,
-        y: at.y - midpoint.y - (at.y - midpoint.y - this.state.y) * factor,
-      }),
+      this.bound(
+        {
+          scale,
+          x: at.x - midpoint.x - (at.x - midpoint.x - this.state.x) * factor,
+          y: at.y - midpoint.y - (at.y - midpoint.y - this.state.y) * factor,
+        },
+        false,
+        geometry,
+      ),
       animate,
+      geometry,
     );
   }
 
@@ -191,12 +203,71 @@ export class PhotoZoom {
       : undefined;
   }
 
-  suppressNativePinch = (event) => {
-    if ((!this.touchOnly && this.points.size < 2) || this.viewer.isBrowserZoomed()) {
+  canZoomLocally() {
+    const { viewer } = this;
+    return (
+      viewer.isOpen && !viewer.isClosing && !viewer.informationOpen && !viewer.isBrowserZoomed()
+    );
+  }
+
+  updateDesktopScale(requested, at) {
+    const scale = clamp(requested, 1, MAX_ZOOM);
+    if (scale === this.state.scale && !this.animation) return;
+    this.setScale(scale, at);
+  }
+
+  handleTrackpadWheel = (event) => {
+    // Firefox and Chromium expose trackpad magnification as a Ctrl+wheel.
+    // Leave ordinary scrolling and any pre-existing browser zoom untouched.
+    if (
+      !event.ctrlKey ||
+      event.metaKey ||
+      this.touchOnly ||
+      this.points.size > 0 ||
+      !event.cancelable ||
+      !Number.isFinite(event.deltaY) ||
+      !this.canZoomLocally()
+    ) {
       return;
     }
+    const units =
+      event.deltaMode === WheelEvent.DOM_DELTA_LINE
+        ? 16
+        : event.deltaMode === WheelEvent.DOM_DELTA_PAGE
+          ? this.stage.clientHeight
+          : 1;
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.desktopPinch || !event.deltaY) return;
+    const delta = clamp(-event.deltaY * units * TRACKPAD_ZOOM_SENSITIVITY, -1, 1);
+    this.updateDesktopScale(this.state.scale * Math.exp(delta), point(event));
+  };
+
+  handleGestureEvent = (event) => {
+    if (!this.canZoomLocally()) {
+      this.desktopPinch = undefined;
+      return;
+    }
+    // Mobile continues to use pointer events, not both pointer and Safari events.
+    const useTouch = this.touchOnly || this.points.size > 0;
     if (event.cancelable) event.preventDefault();
     event.stopPropagation();
+    if (useTouch || event.type === "gestureend") {
+      this.desktopPinch = undefined;
+      return;
+    }
+    if (event.type === "gesturestart") {
+      this.stopAnimation();
+      const at = point(event);
+      this.desktopPinch = {
+        scale: this.state.scale,
+        at: Number.isFinite(at.x) && Number.isFinite(at.y) ? at : this.geometry().center,
+      };
+      return;
+    }
+    if (this.desktopPinch && Number.isFinite(event.scale) && event.scale > 0) {
+      this.updateDesktopScale(this.desktopPinch.scale * event.scale, this.desktopPinch.at);
+    }
   };
 
   down = (event) => {

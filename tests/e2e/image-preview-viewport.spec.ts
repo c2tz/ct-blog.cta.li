@@ -214,6 +214,116 @@ test("provides an independent photo zoom slider and buttons on desktop", async (
   await expect(minus).toBeDisabled();
 });
 
+test("zooms only the photo with a desktop trackpad wheel gesture", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)),
+    "Desktop trackpad",
+  );
+  const { dialog, sourceImage } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = stage.locator("[data-image-dialog-image]");
+  const toolbar = dialog.locator("[data-image-dialog-toolbar]");
+  const slider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+  const source = await image.getAttribute("src");
+  const frame = (await stage.boundingBox())!;
+  const toolbarBox = await toolbar.boundingBox();
+  const background = await sourceImage.boundingBox();
+  const viewport = () =>
+    page.evaluate(() => [devicePixelRatio, visualViewport!.scale, scrollX, scrollY]);
+  const initialViewport = await viewport();
+  const nearCenter = { x: frame.x + frame.width / 2 + 35, y: frame.y + frame.height / 2 };
+  const zoom = (deltaY: number) =>
+    image.evaluate(
+      (element, init) => {
+        const event = new WheelEvent("wheel", {
+          ...init,
+          bubbles: true,
+          cancelable: true,
+          ctrlKey: true,
+        });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { deltaY, clientX: nearCenter.x, clientY: nearCenter.y },
+    );
+
+  expect(await trackpadWheel(stage, 0, -50)).toBe(false);
+  await expect(slider).toHaveAttribute("aria-valuetext", "100 %");
+  // Exercise trusted mouse input in addition to the precise pinch delta sequence.
+  if (browserName !== "webkit") {
+    await page.mouse.move(nearCenter.x, nearCenter.y);
+    await page.keyboard.down("Control");
+    await page.mouse.wheel(0, -70);
+    await page.keyboard.up("Control");
+    await expect(stage).toHaveAttribute("data-photo-zoomed", "");
+  }
+  expect(await zoom(-100)).toBe(true);
+  expect(await zoom(-100)).toBe(true);
+  expect(await zoom(-100)).toBe(true);
+  await expect(slider).toHaveAttribute("aria-valuetext", "800 %");
+  expect(
+    await image.evaluate(
+      (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).m41,
+    ),
+  ).toBeLessThan(0);
+  expect(await viewport()).toEqual(initialViewport);
+  expect(await stage.boundingBox()).toEqual(frame);
+  expect(await toolbar.boundingBox()).toEqual(toolbarBox);
+  expect(await sourceImage.boundingBox()).toEqual(background);
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 1 sur 2/);
+
+  for (let i = 0; i < 3; i++) expect(await zoom(100)).toBe(true);
+  await expect(stage).not.toHaveAttribute("data-photo-zoomed");
+  await expect(image).toHaveCSS("transform", "none");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveJSProperty("open", false);
+  expect(await trackpadWheel(sourceImage, 0, -50, true)).toBe(false);
+});
+
+test("handles desktop Safari gesture scales without also processing wheel deltas", async ({
+  page,
+}) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)),
+    "Desktop gesture",
+  );
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = stage.locator("[data-image-dialog-image]");
+  const slider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+  const gesture = (type: string, scale = 1) =>
+    image.evaluate(
+      (element, init) => {
+        const box = element.getBoundingClientRect();
+        const event = Object.assign(new Event(init.type, { bubbles: true, cancelable: true }), {
+          scale: init.scale,
+          clientX: box.x + box.width / 2,
+          clientY: box.y + box.height / 2,
+        });
+        element.dispatchEvent(event);
+        return event.defaultPrevented;
+      },
+      { type, scale },
+    );
+
+  expect(await gesture("gesturestart")).toBe(true);
+  expect(await gesture("gesturechange", 1.5)).toBe(true);
+  expect(await trackpadWheel(stage, 0, -60, true)).toBe(true);
+  await expect(slider).toHaveAttribute("aria-valuetext", "150 %");
+  expect(await gesture("gesturechange", 2)).toBe(true);
+  await expect(slider).toHaveAttribute("aria-valuetext", "200 %");
+  expect(await gesture("gestureend")).toBe(true);
+  expect(await gesture("gesturestart")).toBe(true);
+  expect(await gesture("gesturechange", 0.5)).toBe(true);
+  expect(await gesture("gestureend")).toBe(true);
+  await expect(image).toHaveCSS("transform", "none");
+  await expect(slider).toHaveAttribute("aria-valuetext", "100 %");
+});
+
 test("preserves the zoom crop during a transient invalid viewport and restores the fitted photo", async ({
   page,
 }) => {
