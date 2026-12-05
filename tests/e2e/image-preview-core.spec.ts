@@ -9,6 +9,7 @@ import {
   expectPopoverOpen,
   waitForLightboxController,
   openLightbox,
+  mouseDrag,
   tap,
   swipe,
   expectImageContained,
@@ -61,6 +62,20 @@ test("the photo fills the freed space when gallery controls are hidden", async (
   expect(expanded.width).toBeGreaterThan(initial.width);
   expect(expanded.centerY - initial.centerY).toBeCloseTo(34, 0);
   await expect(photo).toHaveAttribute("src", source!);
+
+  const status = dialog.locator("[data-image-status]");
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  await expect(stage).toBeFocused();
+  await page.keyboard.press("ArrowRight");
+  await expect(status).toHaveText(/^Image 2 sur 3/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(status).toHaveText(/^Image 1 sur 3/);
+  await mouseDrag(page, stage, -240, 0);
+  await expect(status).toHaveText(/^Image 2 sur 3/);
+  await page.keyboard.press("ArrowLeft");
+  await expect(status).toHaveText(/^Image 1 sur 3/);
+  await expect(photo).toHaveCSS("padding-bottom", "0px");
+  await expect(filmstrip).toBeHidden();
 
   await photo.click({ position: { x: 400, y: 200 } });
   await expect(photo).toHaveCSS("padding-bottom", "68px");

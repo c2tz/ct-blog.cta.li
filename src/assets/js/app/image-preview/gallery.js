@@ -672,7 +672,7 @@ export const withImagePreviewGallery = (Base) =>
 
       if (this.filmstripScrolling) this.resetFilmstripInteraction(false);
       this.hideTooltip();
-      this.setControlsVisible(true);
+      // Keep the user's choice of an unobstructed view while changing photos.
       const target = ((index % this.items.length) + this.items.length) % this.items.length;
       if (!animate && this.imageMotionCleanup) this.cancelImageMotion();
       if (this.imageMotionCleanup) {

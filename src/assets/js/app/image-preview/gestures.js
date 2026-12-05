@@ -553,6 +553,9 @@ export const withImagePreviewGestures = (Base) =>
       if (!visible) {
         this.focusRequest += 1;
         this.pendingTabFocus = undefined;
+        // A hidden toolbar cannot retain keyboard focus. Keep it inside the
+        // modal so the photo still receives gallery keys without showing UI.
+        if (!closing && this.dialog.open) this.stage.focus({ preventScroll: true });
       }
       this.controlsVisible = visible;
       // Preserve the current photo fit during the dialog's closing animation.
