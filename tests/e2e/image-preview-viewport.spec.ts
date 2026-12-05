@@ -156,7 +156,7 @@ test("pans magnified images with the mouse and restores dismissal after an imper
     clientX: 80,
     clientY: 140,
   });
-  await expect(stage).toHaveCSS("cursor", "grab");
+  await expect(stage).toHaveCSS("cursor", "grabbing");
   await expect
     .poll(() => stage.evaluate((element) => element.scrollLeft))
     .toBeCloseTo(initialLeft + 160, 0);
@@ -178,7 +178,7 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   });
   await expect(stage).not.toHaveAttribute("data-browser-zoomed");
   await expect(image).not.toHaveAttribute("style", /translate3d/);
-  await expect(stage).toHaveCSS("cursor", "auto");
+  await expect(stage).toHaveCSS("cursor", "grab");
   await page.waitForTimeout(260);
   await mouseDrag(page, stage, 0, 160);
   await expect(nativeDialog).toBeHidden();
@@ -303,9 +303,11 @@ test("pans the zoomed photo with unmodified desktop trackpad scrolling", async (
       return [matrix.m41, matrix.m42];
     });
   const pointer = { pointerId: 88, pointerType: "mouse", clientX: center.x, clientY: center.y };
+  await expect(stage).toHaveCSS("cursor", "grab");
   await stage.dispatchEvent("pointerdown", { ...pointer, button: 0, buttons: 1 });
-  await expect(stage).toHaveCSS("cursor", "auto");
+  await expect(stage).toHaveCSS("cursor", "grabbing");
   await stage.dispatchEvent("pointercancel", pointer);
+  await expect(stage).toHaveCSS("cursor", "grab");
   expect(await trackpadWheel(stage, 50, 30)).toBe(false);
   await expect(image).toHaveCSS("transform", "none");
 
@@ -337,8 +339,13 @@ test("pans the zoomed photo with unmodified desktop trackpad scrolling", async (
   expect(await stage.boundingBox()).toEqual(frame);
   expect(await sourceImage.boundingBox()).toEqual(pageBox);
   await page.mouse.down();
-  await expect(stage).toHaveCSS("cursor", "grab");
+  await expect(stage).toHaveCSS("cursor", "grabbing");
   await page.mouse.up();
+  await expect(stage).toHaveCSS("cursor", "grab");
+  await stage.dispatchEvent("pointerdown", { ...pointer, button: 0, buttons: 1 });
+  await expect(stage).toHaveCSS("cursor", "grabbing");
+  await stage.dispatchEvent("lostpointercapture", pointer);
+  await expect(stage).toHaveCSS("cursor", "grab");
   await slider.press("Home");
   await expect(image).toHaveCSS("transform", "none");
 });

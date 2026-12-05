@@ -14,6 +14,7 @@ export class PhotoZoom {
   state = { ...ORIGIN };
   points = new Map();
   claimed = false;
+  mousePanPointer = undefined;
   gesture = undefined;
   desktopPinch = undefined;
   pendingPan = undefined;
@@ -49,6 +50,7 @@ export class PhotoZoom {
       "abort",
       () => {
         this.resize.disconnect();
+        this.clearMousePan();
         this.clearPendingPan();
       },
       { once: true },
@@ -143,7 +145,13 @@ export class PhotoZoom {
     this.plus.disabled = this.state.scale >= MAX_ZOOM;
   }
 
+  clearMousePan() {
+    this.mousePanPointer = undefined;
+    this.stage.removeAttribute("data-photo-panning");
+  }
+
   reset() {
+    this.clearMousePan();
     this.clearPendingPan();
     this.points.clear();
     this.claimed = false;
@@ -333,6 +341,10 @@ export class PhotoZoom {
       viewer.clearGesturePreview();
       this.claimed = true;
     }
+    if (event.pointerType === "mouse") {
+      this.mousePanPointer = event.pointerId;
+      this.stage.setAttribute("data-photo-panning", "");
+    }
     this.begin();
     for (const id of this.points.keys()) {
       try {
@@ -379,6 +391,7 @@ export class PhotoZoom {
   };
 
   end(event, cancelled) {
+    if (this.mousePanPointer === event.pointerId) this.clearMousePan();
     if (!this.points.has(event.pointerId)) return;
     this.points.delete(event.pointerId);
     if (!this.claimed) return;

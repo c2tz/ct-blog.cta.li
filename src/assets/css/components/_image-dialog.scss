@@ -46,6 +46,7 @@ html.site-image-dialog-fullscreen body {
   place-items: center;
   overflow: hidden;
   background: transparent;
+  cursor: grab;
   touch-action: auto;
 }
 
@@ -206,8 +207,8 @@ html.site-image-dialog-fullscreen body {
   pointer-events: none;
 }
 
-.site-image-dialog-stage:is([data-photo-zoomed], [data-browser-zoomed]) {
-  cursor: grab;
+.site-image-dialog-stage:is([data-image-dragging], [data-photo-panning]) {
+  cursor: grabbing;
 }
 
 .site-image-dialog-stage[data-browser-zoomed] {
