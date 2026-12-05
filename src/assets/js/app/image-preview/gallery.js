@@ -623,10 +623,19 @@ export const withImagePreviewGallery = (Base) =>
 
     handleGalleryArrowProximity = (event) => {
       if (event.pointerType !== "mouse" || this.arrows.hidden) return;
-      const { left, right, width } = this.stage.getBoundingClientRect();
-      const near = Math.min(150, width / 3);
-      this.arrows.toggleAttribute("data-near-previous", event.clientX - left < near);
-      this.arrows.toggleAttribute("data-near-next", right - event.clientX < near);
+      const isNear = (button) => {
+        const { left, right, top, bottom, width } = button.getBoundingClientRect();
+        const margin = 22;
+        return (
+          width > 0 &&
+          event.clientX >= left - margin &&
+          event.clientX <= right + margin &&
+          event.clientY >= top - margin &&
+          event.clientY <= bottom + margin
+        );
+      };
+      this.arrows.toggleAttribute("data-near-previous", isNear(this.previousButton));
+      this.arrows.toggleAttribute("data-near-next", isNear(this.nextButton));
     };
 
     clearGalleryArrowProximity = () => {
