@@ -45,6 +45,17 @@
     overflow-y: auto;
   }
 
+  @supports (-moz-appearance: none) {
+    @media (hover: hover) and (pointer: fine) {
+      // Firefox desktop must pan the viewport itself after a trackpad pinch.
+      // Keep the existing page locks in place while either dialog is open.
+      html:not(.consent-prelock, .interaction-disabled, .site-image-dialog-open),
+      html:not(.consent-prelock, .interaction-disabled, .site-image-dialog-open) body {
+        overflow: visible;
+      }
+    }
+  }
+
   main {
     width: 100%;
     max-width: 832px;

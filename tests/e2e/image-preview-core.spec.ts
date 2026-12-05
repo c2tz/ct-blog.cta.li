@@ -16,7 +16,10 @@ import {
 } from "./image-preview-fixture";
 import { waitForAppReady } from "./site-fixture";
 
-test("the photo fills the freed space when gallery controls are hidden", async ({ page }) => {
+test("the photo fills the freed space when gallery controls are hidden", async ({
+  page,
+  browserName,
+}) => {
   test.skip(
     !(await page.evaluate(() => matchMedia("(hover: hover) or (pointer: fine)").matches)),
     "Desktop-only filmstrip reserve",
@@ -27,7 +30,12 @@ test("the photo fills the freed space when gallery controls are hidden", async (
   });
   const first = page.locator(SOURCE_IMAGE_SELECTOR).first();
   await expect(first).toHaveAttribute("aria-haspopup", "dialog");
+  if (browserName === "firefox") {
+    await expect(page.locator("html")).toHaveCSS("overflow-x", "visible");
+    await expect(page.locator("body")).toHaveCSS("overflow-y", "visible");
+  }
   await first.click();
+  await expect(page.locator("html")).toHaveCSS("overflow-y", "hidden");
   const dialog = page.locator(DIALOG_SELECTOR);
   const photo = dialog.locator("[data-image-dialog-image]");
   const toolbar = dialog.locator("[data-image-dialog-toolbar]");
@@ -90,6 +98,10 @@ test("the photo fills the freed space when gallery controls are hidden", async (
   expect(await visibleFit()).toEqual(initial);
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveJSProperty("open", false);
+  if (browserName === "firefox") {
+    await expect(page.locator("html")).toHaveCSS("overflow-x", "visible");
+    await expect(page.locator("body")).toHaveCSS("overflow-y", "visible");
+  }
 });
 
 test("uses the independent animation preference when lazily opening both image dialogs", async ({
