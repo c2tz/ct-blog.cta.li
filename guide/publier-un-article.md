@@ -25,6 +25,10 @@ présent. Un brouillon ressemble à ceci :
 title: "Mon premier article"
 tags: []
 listed: false
+reading:
+  showWordCount: true
+  showTime: true
+  wordsPerMinute: 214
 ---
 
 Écrivez votre article ici.
@@ -47,6 +51,7 @@ Le frontmatter est le bloc situé entre les deux lignes `---`.
 | `ai`          | Non                    | `false` pour exclure l’article du Mode IA, sans le masquer du blog  |
 | `tags`        | Non                    | Jusqu'à 12 tags uniques et sans espace                              |
 | `priority`    | Non                    | Entier de 0 à 100 utilisé comme métadonnée de recherche             |
+| `reading`     | Non                    | Affichage et réglages du nombre de mots et du temps de lecture      |
 
 Exemple prêt à publier :
 
@@ -65,6 +70,12 @@ priority: 10
 
 Le contenu de l'article commence ici.
 ```
+
+Le nombre de mots et le temps de lecture estimé apparaissent en haut de l’article, sous le
+titre. Ils sont calculés automatiquement à **214 mots/minute** en français. Vous pouvez ajuster
+la vitesse, fixer une durée ou masquer ces informations dans `reading`, y compris avec les options
+de `pnpm new:post`. Le [guide du temps de lecture](temps-de-lecture.md) détaille les réglages,
+la méthode de comptage et les études utilisées pour choisir cette vitesse.
 
 N'ajoutez pas un titre Markdown `#` identique au titre. Astro produit déjà le H1 à partir de
 `title`. Le corps de l'article commence normalement avec un titre de niveau 2, écrit `##`.

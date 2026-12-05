@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
 import { join, resolve } from "node:path";
+import { DEFAULT_READING_WORDS_PER_MINUTE } from "../src/lib/article-reading.mjs";
 
 import {
   BLOG_POST_DESCRIPTION_MAX_LENGTH,
@@ -69,7 +70,35 @@ export function normalizePostTags(tags = []) {
   return normalizedTags;
 }
 
-export function createPostContent(title, { description, listed = false, tags = [] } = {}) {
+function readingFrontmatter(reading = {}) {
+  if (reading === false) return "reading: false";
+  const options = {
+    showWordCount: true,
+    showTime: true,
+    wordsPerMinute: DEFAULT_READING_WORDS_PER_MINUTE,
+    ...reading,
+  };
+  for (const [key, maximum] of [
+    ["wordsPerMinute", 1000],
+    ["minutes", 10000],
+    ["wordCount", 10000000],
+  ]) {
+    const value = options[key];
+    if (
+      value !== undefined &&
+      (!Number.isSafeInteger(value) || value < (key === "wordCount" ? 0 : 1) || value > maximum)
+    ) {
+      throw new Error(
+        `reading.${key} doit être un entier entre ${key === "wordCount" ? 0 : 1} et ${maximum}.`,
+      );
+    }
+  }
+  return `reading:\n${Object.entries(options)
+    .map(([key, value]) => `  ${key}: ${value}`)
+    .join("\n")}`;
+}
+
+export function createPostContent(title, { description, listed = false, tags = [], reading } = {}) {
   const normalizedTitle = title.trim();
   const normalizedDescription = description?.trim();
   const normalizedTags = normalizePostTags(tags);
@@ -102,6 +131,7 @@ export function createPostContent(title, { description, listed = false, tags = [
 title: "${escapeYamlDoubleQuotedString(normalizedTitle)}"
 ${descriptionFrontmatter}${tagsFrontmatter}
 listed: ${listed}
+${readingFrontmatter(reading)}
 ---
 
 Écrivez votre article ici.
@@ -114,6 +144,7 @@ export async function createPost({
   description,
   listed = false,
   tags = [],
+  reading,
 }) {
   const normalizedTitle = title.trim();
   const slug = slugifyPostTitle(normalizedTitle);
@@ -125,10 +156,14 @@ export async function createPost({
   await mkdir(postsDirectory, { recursive: true });
 
   try {
-    await writeFile(filePath, createPostContent(normalizedTitle, { description, listed, tags }), {
-      encoding: "utf8",
-      flag: "wx",
-    });
+    await writeFile(
+      filePath,
+      createPostContent(normalizedTitle, { description, listed, tags, reading }),
+      {
+        encoding: "utf8",
+        flag: "wx",
+      },
+    );
   } catch (error) {
     if (error && typeof error === "object" && "code" in error && error.code === "EEXIST") {
       throw new Error(`Un article existe déjà : ${filePath}`, { cause: error });
@@ -141,7 +176,7 @@ export async function createPost({
 
 function printUsage() {
   console.log(
-    'Usage : pnpm new:post "Titre de l’article" [--description "Résumé"] [--tag "Tag"]... [--publish]',
+    'Usage : pnpm new:post "Titre de l’article" [--description "Résumé"] [--tag "Tag"]... [--publish] [--reading-speed 214] [--reading-minutes 6] [--word-count 1200] [--no-reading-info | --no-word-count | --no-reading-time]',
   );
 }
 
@@ -150,9 +185,42 @@ export function parsePostArguments(args) {
   const tags = [];
   let description;
   let listed = false;
+  let reading;
 
   for (let index = 0; index < args.length; index += 1) {
     const argument = args[index];
+    if (argument === "--no-reading-info") {
+      if (reading && Object.keys(reading).length) {
+        throw new Error("--no-reading-info ne se combine pas avec les options de lecture.");
+      }
+      reading = false;
+      continue;
+    }
+    const readingKeys = {
+      "--reading-speed": "wordsPerMinute",
+      "--reading-minutes": "minutes",
+      "--word-count": "wordCount",
+    };
+    if (
+      Object.hasOwn(readingKeys, argument) ||
+      ["--no-word-count", "--no-reading-time"].includes(argument)
+    ) {
+      if (reading === false) {
+        throw new Error("--no-reading-info ne se combine pas avec les options de lecture.");
+      }
+      reading ??= {};
+      if (argument === "--no-word-count") {
+        reading.showWordCount = false;
+      } else if (argument === "--no-reading-time") {
+        reading.showTime = false;
+      } else {
+        const value = args[++index];
+        if (!value || !/^\d+$/.test(value)) throw new Error(`${argument} attend un entier.`);
+        reading[readingKeys[argument]] = Number(value);
+        readingFrontmatter(reading);
+      }
+      continue;
+    }
     if (argument === "--publish") {
       listed = true;
       continue;
@@ -186,6 +254,7 @@ export function parsePostArguments(args) {
   }
 
   const postOptions = { description, listed, title: titleParts[0] };
+  if (reading !== undefined) postOptions.reading = reading;
   if (tags.length > 0) {
     postOptions.tags = normalizePostTags(tags);
   }

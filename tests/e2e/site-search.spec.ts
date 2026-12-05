@@ -129,13 +129,14 @@ test("shows the official four-color progress while the search dialog opens slowl
   await expect(openProgress).toHaveAttribute("indeterminate", "");
   await expect(openProgress).toHaveAttribute("four-color", /^(?:|true)$/);
   await page.locator("[data-search-dialog]").evaluate((element) => {
+    const released = new Promise<void>((resolve) => {
+      element.addEventListener("test-search-dialog-ready", () => resolve(), { once: true });
+    });
     void customElements.whenDefined("md-dialog").then(() => {
       const materialDialog = element as HTMLElement & { show(): Promise<void> };
       const show = materialDialog.show.bind(materialDialog);
       materialDialog.show = async () => {
-        await new Promise((resolve) => {
-          window.setTimeout(resolve, 350);
-        });
+        await released;
         await show();
       };
     });
@@ -143,6 +144,7 @@ test("shows the official four-color progress while the search dialog opens slowl
 
   await openButton.click();
   await expect(openProgress).toBeVisible();
+  await page.locator("[data-search-dialog]").dispatchEvent("test-search-dialog-ready");
   await expect(dialog).toBeVisible();
   await expect(openProgress).toBeHidden();
 });

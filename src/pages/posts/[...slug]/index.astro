@@ -3,7 +3,7 @@ import { type CollectionEntry, getCollection, render } from "astro:content";
 
 import GiscusComments from "@/components/feedback/giscus-comments.astro";
 import PostGitDates from "@/components/post/post-git-dates.astro";
-import Prose from "@/components/post/prose.astro";
+import PostContent from "@/components/post/post-content.astro";
 import Layout from "@/layouts/site-layout.astro";
 import "@/assets/css/components/code-block.scss";
 import "@/assets/css/components/_image-dialog.scss";
@@ -89,11 +89,6 @@ const postStructuredData = {
       data-pagefind-ignore={isListed ? undefined : "all"}
       data-pagefind-meta={`url:/posts/${post.id}`}
     >
-      <header class="post-header">
-        <h1 id={headingIds.title} class="post-title-anchor" data-anchor-reset>
-          <a href={`#${headingIds.title}`} class="heading-link">{post.data.title}</a>
-        </h1>
-      </header>
       <div class="post-search-metadata" data-pagefind-ignore aria-hidden="true">
         <span data-pagefind-sort="title-order">{post.titleSortRank}</span>
         <time
@@ -110,17 +105,15 @@ const postStructuredData = {
         >
           {lastModified}
         </time>
-        <span data-pagefind-meta="tags">
-          {visiblePostTags.join(", ")}
-        </span>
-        <span data-pagefind-meta="priority">
-          {postPriority}
-        </span>
-        {visiblePostTags.map((tag) => <span data-pagefind-filter="tag">{tag}</span>)}
+        <span data-pagefind-meta="tags">{visiblePostTags.join(", ")}</span>
+        <span data-pagefind-meta="priority">{postPriority}</span>
+        {visiblePostTags.map((tag) => (
+          <span data-pagefind-filter="tag">{tag}</span>
+        ))}
       </div>
-      <Prose>
+      <PostContent title={post.data.title} headingId={headingIds.title} reading={post.data.reading}>
         <Content />
-      </Prose>
+      </PostContent>
       <div class="post-meta-table" data-pagefind-ignore>
         <PostGitDates
           createdAt={createdAt}
@@ -128,27 +121,25 @@ const postStructuredData = {
           lastModified={lastModified}
           lastModifiedCommit={gitDates.lastModifiedCommit}
         />
-        {
-          postTags.length > 0 && (
-            <nav class="post-tags-section" aria-label="Tags de l’article">
-              <ul class="post-tags">
-                {postTags.map((tag) => (
-                  <li>
-                    {isListed ? (
-                      <a class="post-tag-link" href={`/tags/${encodeURIComponent(tag.value)}`}>
-                        {tag.label}
-                      </a>
-                    ) : (
-                      <span class="post-tag-label" data-post-tag-static>
-                        {tag.label}
-                      </span>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            </nav>
-          )
-        }
+        {postTags.length > 0 && (
+          <nav class="post-tags-section" aria-label="Tags de l’article">
+            <ul class="post-tags">
+              {postTags.map((tag) => (
+                <li>
+                  {isListed ? (
+                    <a class="post-tag-link" href={`/tags/${encodeURIComponent(tag.value)}`}>
+                      {tag.label}
+                    </a>
+                  ) : (
+                    <span class="post-tag-label" data-post-tag-static>
+                      {tag.label}
+                    </span>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
       </div>
       <GiscusComments
         headingId={headingIds.comments}
