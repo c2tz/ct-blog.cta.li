@@ -534,8 +534,8 @@ html.site-image-dialog-fullscreen body {
 
 .site-image-dialog-zoom {
   position: absolute;
-  inset: max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem auto auto;
-  z-index: 4;
+  inset: max(0.75rem, env(safe-area-inset-top, 0px)) auto auto 0.75rem;
+  z-index: 2;
   display: flex;
   align-items: center;
   gap: 0.375rem;

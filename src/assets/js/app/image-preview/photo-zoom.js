@@ -26,6 +26,7 @@ export class PhotoZoom {
     const options = { signal, capture: true };
     this.stage.addEventListener("gesturestart", this.suppressNativePinch, options);
     this.stage.addEventListener("gesturechange", this.suppressNativePinch, options);
+    this.stage.addEventListener("gestureend", this.suppressNativePinch, options);
     this.stage.addEventListener("pointerdown", this.down, options);
     this.stage.addEventListener("pointermove", this.move, options);
     this.stage.addEventListener("pointerup", this.up, options);

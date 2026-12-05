@@ -45,6 +45,13 @@ test("opens the generated landscape with Enter and Space and restores focus", as
     await expectFocusWithin(close);
     await page.keyboard.press("Tab");
     await expectFocusWithin(info);
+    const zoomSlider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+    if (await zoomSlider.isVisible()) {
+      await page.keyboard.press("Tab");
+      await expectFocusWithin(zoomSlider);
+      await page.keyboard.press("Tab");
+      await expectFocusWithin(dialog.getByRole("button", { name: "Zoom avant" }));
+    }
     await page.keyboard.press("Tab");
     await expectFocusWithin(close);
     await page.keyboard.press("Escape");
