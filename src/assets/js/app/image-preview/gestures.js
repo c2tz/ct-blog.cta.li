@@ -8,8 +8,6 @@ import {
   DISMISS_DISTANCE,
   DISMISS_FADE_END_RATIO,
   DISMISS_FADE_START_RATIO,
-  DISMISS_IMAGE_OPACITY_REDUCTION,
-  DISMISS_SCRIM_OPACITY_REDUCTION,
   DISMISS_VELOCITY,
   SWIPE_DISTANCE,
   SWIPE_DURATION_MS,
@@ -357,9 +355,8 @@ export const withImagePreviewGestures = (Base) =>
           );
 
           if (progress > 0) {
-            const imageOpacity = 1 - progress * DISMISS_IMAGE_OPACITY_REDUCTION;
-            const scrimOpacity =
-              IMAGE_DIALOG_SCRIM_OPACITY * (1 - progress * DISMISS_SCRIM_OPACITY_REDUCTION);
+            const imageOpacity = 1 - progress;
+            const scrimOpacity = IMAGE_DIALOG_SCRIM_OPACITY * imageOpacity;
             this.image.style.opacity = String(imageOpacity);
             this.gestureScrimOpacity = scrimOpacity;
             this.setGestureScrimOpacity(scrimOpacity);

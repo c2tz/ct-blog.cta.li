@@ -293,10 +293,8 @@ test("uses image displacement for dismissal opacity regardless of the grab posit
     clientX: box.x + box.width / 2,
     clientY: box.y + box.height * 1.6,
   });
-  const transparent = await dialog.evaluate((element) =>
-    Number(getComputedStyle(element.shadowRoot!.querySelector(".scrim")!).opacity),
-  );
-  expect(transparent).toBe(0);
+  await expect(stage.locator("[data-image-dialog-image]")).toHaveCSS("opacity", "0");
+  await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0");
   await stage.dispatchEvent("pointerup", {
     pointerId: 71,
     pointerType: "mouse",
@@ -310,6 +308,8 @@ test("uses image displacement for dismissal opacity regardless of the grab posit
 test("changes photo and backdrop opacity evenly during a vertical swipe", async ({ page }) => {
   const { dialog } = await openLightbox(page);
   const stage = dialog.locator("[data-image-dialog-stage]");
+  await expect(stage.locator("[data-image-dialog-image]")).toHaveCSS("opacity", "1");
+  await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0.82");
   const box = (await stage.boundingBox())!;
   const x = box.x + box.width / 2;
   const y = box.y + box.height / 2;
@@ -344,6 +344,9 @@ test("changes photo and backdrop opacity evenly during a vertical swipe", async 
       },
       { x, y, direction },
     );
+    for (const [photo, backdrop] of samples) {
+      expect(backdrop / 0.82).toBeCloseTo(photo, 4);
+    }
     for (const index of [0, 1]) {
       const steps = samples.slice(1).map((current, i) => samples[i][index] - current[index]);
       expect(steps[0]).toBeGreaterThan(0.008);
