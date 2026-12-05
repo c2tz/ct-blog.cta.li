@@ -307,6 +307,52 @@ test("uses image displacement for dismissal opacity regardless of the grab posit
   await expect(dialog).toHaveJSProperty("open", false);
 });
 
+test("changes photo and backdrop opacity evenly during a vertical swipe", async ({ page }) => {
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const box = (await stage.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+
+  for (const direction of [-1, 1]) {
+    const samples = await stage.evaluate(
+      (element, { x, y, direction }) => {
+        const dialog = element.closest("md-dialog")!;
+        const photo = element.querySelector("[data-image-dialog-image]")!;
+        const backdrop = dialog.shadowRoot!.querySelector(".scrim")!;
+        const pointer = (kind: string, offset: number) => {
+          element.dispatchEvent(
+            new PointerEvent(`pointer${kind}`, {
+              bubbles: true,
+              pointerId: 76,
+              pointerType: "mouse",
+              clientX: x,
+              clientY: y + direction * offset,
+              button: 0,
+              buttons: kind === "up" ? 0 : 1,
+            }),
+          );
+        };
+        pointer("down", 0);
+        const samples = [16, 32, 48, 64].map((offset) => {
+          pointer("move", offset);
+          return [photo, backdrop].map((target) => Number(getComputedStyle(target).opacity));
+        });
+        pointer("move", 0);
+        pointer("up", 0);
+        return samples;
+      },
+      { x, y, direction },
+    );
+    for (const index of [0, 1]) {
+      const steps = samples.slice(1).map((current, i) => samples[i][index] - current[index]);
+      expect(steps[0]).toBeGreaterThan(0.008);
+      for (const step of steps) expect(step).toBeCloseTo(steps[0], 4);
+    }
+  }
+  await expect(dialog).toHaveJSProperty("open", true);
+});
+
 test("recovers dismissal from a native gesture with no gestureend at resting zoom", async ({
   page,
 }) => {

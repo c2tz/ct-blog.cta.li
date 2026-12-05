@@ -348,12 +348,13 @@ export const withImagePreviewGestures = (Base) =>
           );
           const fadeStart = availableDistance * DISMISS_FADE_START_RATIO;
           const fadeEnd = availableDistance * DISMISS_FADE_END_RATIO;
-          const linearProgress = clamp(
+          // Tie each opacity step to the distance travelled. Easing here
+          // made equally sized moves barely visible near either end.
+          const progress = clamp(
             (Math.abs(this.gestureOffsetY) - fadeStart) / (fadeEnd - fadeStart),
             0,
             1,
           );
-          const progress = linearProgress * linearProgress * (3 - 2 * linearProgress);
 
           if (progress > 0) {
             const imageOpacity = 1 - progress * DISMISS_IMAGE_OPACITY_REDUCTION;
