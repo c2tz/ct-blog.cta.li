@@ -15,6 +15,10 @@ import {
 } from "./image-preview-fixture";
 
 test("selects gallery thumbnails without moving the toolbar or the page", async ({ page }) => {
+  test.skip(
+    await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches),
+    "Desktop-only gallery controls",
+  );
   const { dialog } = await openLightbox(page);
   const strip = dialog.getByRole("group", { name: "Miniatures de la galerie" });
   const first = strip.getByRole("button", { name: /^Image 1 :/ });
@@ -45,6 +49,10 @@ test("selects gallery thumbnails without moving the toolbar or the page", async 
 });
 
 test("loads small gallery thumbnails without changing the displayed original", async ({ page }) => {
+  test.skip(
+    await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches),
+    "Desktop-only gallery controls",
+  );
   await page.goto("/posts/gaia-voie-lactee-memoire-scientifique", {
     waitUntil: "domcontentloaded",
   });
@@ -67,9 +75,11 @@ test("loads small gallery thumbnails without changing the displayed original", a
 
 test("previews the centered thumbnail during filmstrip scrolling without sliding the main image", async ({
   page,
-  browserName,
-  isMobile,
 }) => {
+  test.skip(
+    await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches),
+    "Desktop-only gallery controls",
+  );
   await page.goto("/posts/gaia-voie-lactee-memoire-scientifique", {
     waitUntil: "domcontentloaded",
   });
@@ -116,11 +126,7 @@ test("previews the centered thumbnail during filmstrip scrolling without sliding
   const position = await strip.evaluate((element) => element.scrollLeft);
 
   await page.mouse.move(centerX, centerY);
-  if (browserName === "webkit" && isMobile) {
-    await strip.dispatchEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true });
-  } else {
-    await page.mouse.wheel(120, 0);
-  }
+  await page.mouse.wheel(120, 0);
   await expect
     .poll(() => strip.evaluate((element) => element.scrollLeft))
     .toBeGreaterThan(position);
@@ -158,8 +164,12 @@ test("changes photos with keyboard arrows without starting a slide", async ({ pa
   await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
 
   const previous = dialog.getByRole("button", { name: "Image précédente" });
-  await previous.focus();
-  await page.keyboard.press("Enter");
+  if (await previous.isVisible()) {
+    await previous.focus();
+    await page.keyboard.press("Enter");
+  } else {
+    await page.keyboard.press("ArrowLeft");
+  }
   await expect(status).toHaveText(/^Image 1 sur 2/);
   await expect(rail).not.toHaveAttribute("data-direction");
 });
@@ -167,6 +177,10 @@ test("changes photos with keyboard arrows without starting a slide", async ({ pa
 test("skips a slide during rapid pointer clicks and animates again after a pause", async ({
   page,
 }) => {
+  test.skip(
+    await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches),
+    "Desktop-only gallery controls",
+  );
   await page.locator(".site-motion-trigger").click();
   const { dialog } = await openLightbox(page);
   const rail = dialog.locator("[data-image-dialog-rail]");

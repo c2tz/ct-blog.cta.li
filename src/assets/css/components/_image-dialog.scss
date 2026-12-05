@@ -48,12 +48,14 @@ html.site-image-dialog-fullscreen body {
   touch-action: auto;
 }
 
-.site-image-dialog-shell[data-image-gallery]:not(.is-fullscreen-mode, :fullscreen)
-  .site-image-dialog-stage:not([data-browser-zoomed])
-  .site-image-dialog-image {
-  // Reserve space inside the fitted image without shrinking the native zoom canvas.
-  box-sizing: border-box;
-  padding-bottom: 4.25rem;
+@media (hover: hover), (pointer: fine) {
+  .site-image-dialog-shell[data-image-gallery]:not(.is-fullscreen-mode, :fullscreen)
+    .site-image-dialog-stage:not([data-browser-zoomed])
+    .site-image-dialog-image {
+    // Reserve room for the filmstrip without shrinking the native zoom canvas.
+    box-sizing: border-box;
+    padding-bottom: 4.25rem;
+  }
 }
 
 .site-image-dialog-arrows {
@@ -302,7 +304,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-slide-next {
   from {
-    transform: translateX(0);
+    transform: translateX(var(--image-swipe-offset, 0px));
   }
 
   to {
@@ -312,7 +314,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-slide-previous {
   from {
-    transform: translateX(0);
+    transform: translateX(var(--image-swipe-offset, 0px));
   }
 
   to {
@@ -499,6 +501,18 @@ html.site-image-dialog-fullscreen body {
   max-height: 100vh;
   max-height: 100dvh;
   background: #000;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .site-image-dialog-arrows,
+  .site-image-dialog-filmstrip {
+    display: none;
+  }
+
+  .site-image-dialog-stage:not([data-browser-zoomed]) {
+    // The lightbox owns one-finger swipes at 100%; the browser still owns pinch zoom.
+    touch-action: pinch-zoom;
+  }
 }
 
 @media (max-width: 720px), (pointer: coarse) {

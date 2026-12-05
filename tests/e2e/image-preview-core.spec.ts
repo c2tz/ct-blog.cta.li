@@ -204,16 +204,23 @@ test("keeps the toolbar and active thumbnail in the modal keyboard cycle", async
 
   await expectFocusWithin(closeButton);
   await pressTabAndExpectFocus(closeButton, informationButton);
-  const selectedThumbnail = dialog.locator("[data-image-thumbnail][aria-current=true]");
-  await expect(selectedThumbnail).toHaveAttribute("data-image-thumbnail", "0");
-  const previous = dialog.getByRole("button", { name: "Image précédente" });
-  const next = dialog.getByRole("button", { name: "Image suivante" });
-  await pressTabAndExpectFocus(informationButton, previous);
-  await pressTabAndExpectFocus(previous, next);
-  await pressTabAndExpectFocus(next, selectedThumbnail);
-  await pressTabAndExpectFocus(selectedThumbnail, closeButton);
-  await pressTabAndExpectFocus(closeButton, selectedThumbnail, "Shift+Tab");
-  await pressTabAndExpectFocus(selectedThumbnail, closeButton);
+  const touchOnly = await page.evaluate(
+    () => matchMedia("(hover: none) and (pointer: coarse)").matches,
+  );
+  if (touchOnly) {
+    await pressTabAndExpectFocus(informationButton, closeButton);
+  } else {
+    const selectedThumbnail = dialog.locator("[data-image-thumbnail][aria-current=true]");
+    await expect(selectedThumbnail).toHaveAttribute("data-image-thumbnail", "0");
+    const previous = dialog.getByRole("button", { name: "Image précédente" });
+    const next = dialog.getByRole("button", { name: "Image suivante" });
+    await pressTabAndExpectFocus(informationButton, previous);
+    await pressTabAndExpectFocus(previous, next);
+    await pressTabAndExpectFocus(next, selectedThumbnail);
+    await pressTabAndExpectFocus(selectedThumbnail, closeButton);
+    await pressTabAndExpectFocus(closeButton, selectedThumbnail, "Shift+Tab");
+    await pressTabAndExpectFocus(selectedThumbnail, closeButton);
+  }
   await informationButton.dispatchEvent("pointerdown", { button: 0, pointerType: "mouse" });
   await informationButton.locator("button").focus();
   await page.waitForTimeout(60);
@@ -634,6 +641,10 @@ test("closes from the toolbar without waiting for the history fallback", async (
 });
 
 test("supports gallery arrows and touch swipe while taps control the toolbar", async ({ page }) => {
+  test.skip(
+    await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches),
+    "Arrow controls are desktop-only; mobile swipes have their own regression tests",
+  );
   await page.locator(".site-motion-trigger").click();
   const { dialog, nativeDialog } = await openLightbox(page);
   const image = dialog.locator("[data-image-dialog-image]");

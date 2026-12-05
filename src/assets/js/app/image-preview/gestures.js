@@ -1,3 +1,4 @@
+import { areSiteAnimationsEnabled } from "../site-motion.js";
 import {
   DOUBLE_TAP_DISTANCE,
   DOUBLE_TAP_MS,
@@ -53,11 +54,9 @@ export const withImagePreviewGestures = (Base) =>
 
       this.hideTooltip();
       this.activePointers.add(event.pointerId);
-      if (event.pointerType === "mouse") {
-        try {
-          this.stage.setPointerCapture(event.pointerId);
-        } catch {}
-      }
+      try {
+        this.stage.setPointerCapture(event.pointerId);
+      } catch {}
 
       if (this.activePointers.size > 1) {
         this.hadMultiPointerGesture = true;
@@ -68,8 +67,18 @@ export const withImagePreviewGestures = (Base) =>
       }
 
       this.hadMultiPointerGesture = false;
+      const isTouch = event.pointerType === "touch";
+      // Let a new touch take over immediately instead of waiting for the slide tail.
+      if (isTouch && this.imageMotionCleanup) this.cancelImageMotion();
+      if (isTouch && this.pendingIndex !== undefined) {
+        this.renderRequest += 1;
+        this.pendingIndex = undefined;
+        this.clearGesturePreview();
+      }
       this.pointerGesture = {
         axis: null,
+        isTouch,
+        width: this.stage.clientWidth,
         id: event.pointerId,
         time: Date.now(),
         x: event.clientX,
@@ -102,7 +111,7 @@ export const withImagePreviewGestures = (Base) =>
 
       if (event.pointerType === "mouse" && event.cancelable) event.preventDefault();
       if (gesture.axis === "horizontal" && this.items.length > 1) {
-        this.applyGesturePreview(deltaX, 0);
+        this.applyGesturePreview(clamp(deltaX, -gesture.width, gesture.width), 0);
       } else if (gesture.axis === "vertical") {
         this.applyGesturePreview(0, deltaY);
       }
@@ -149,14 +158,18 @@ export const withImagePreviewGestures = (Base) =>
       const horizontalSwipe =
         axis === "horizontal" &&
         this.items.length > 1 &&
-        elapsed <= SWIPE_DURATION_MS &&
         (Math.abs(deltaX) > SWIPE_DISTANCE ||
-          (Math.abs(deltaX) > TAP_DISTANCE * 2 && Math.abs(deltaX) / elapsed > SWIPE_VELOCITY));
+          (elapsed <= SWIPE_DURATION_MS &&
+            Math.abs(deltaX) > TAP_DISTANCE * 2 &&
+            Math.abs(deltaX) / elapsed > SWIPE_VELOCITY));
 
       if (horizontalSwipe) {
-        this.clearGesturePreview();
-        if (deltaX < 0) this.next();
-        else this.previous();
+        // Keep the dragged frame until the replacement is decoded. Snapping
+        // back here before swapping was visible even with animations off.
+        const swipeOffset = gesture.isTouch ? this.gestureOffsetX : 0;
+        if (!swipeOffset) this.clearGesturePreview();
+        if (deltaX < 0) this.next(true, Math.min(0, swipeOffset));
+        else this.previous(true, Math.max(0, swipeOffset));
         return;
       }
 
@@ -354,6 +367,10 @@ export const withImagePreviewGestures = (Base) =>
 
       if (this.gestureSettleTimer) window.clearTimeout(this.gestureSettleTimer);
       const restoreScrim = this.gestureScrimOpacity !== undefined;
+      if (!areSiteAnimationsEnabled()) {
+        this.clearGesturePreview();
+        return;
+      }
       this.image.classList.add("is-gesture-settling");
       if (restoreScrim) this.setGestureScrimOpacity(IMAGE_DIALOG_SCRIM_OPACITY, true);
       this.gestureOffsetX = 0;

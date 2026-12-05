@@ -229,7 +229,9 @@ export const withImagePreviewGallery = (Base) =>
 
     captureThumbnailFrames() {
       const before = new Map();
-      if (!this.dialog.open || !areSiteAnimationsEnabled()) return before;
+      if (!this.dialog.open || !this.filmstrip.clientWidth || !areSiteAnimationsEnabled()) {
+        return before;
+      }
       const bounds = this.filmstrip.getBoundingClientRect();
       for (const tile of this.filmstrip.children) {
         const image = tile.firstElementChild;
@@ -439,7 +441,13 @@ export const withImagePreviewGallery = (Base) =>
       this.filmstrip.removeAttribute("data-dragging");
     }
 
-    async renderCurrent(motion, index = this.currentIndex, animate = true, fromFilmstrip = false) {
+    async renderCurrent(
+      motion,
+      index = this.currentIndex,
+      animate = true,
+      fromFilmstrip = false,
+      swipeOffset = 0,
+    ) {
       const normalizedIndex = ((index % this.items.length) + this.items.length) % this.items.length;
       const item = this.items[normalizedIndex];
       if (!item) return;
@@ -449,6 +457,7 @@ export const withImagePreviewGallery = (Base) =>
       if (motion && !preparedImage) {
         if (request === this.renderRequest) {
           this.pendingIndex = undefined;
+          if (swipeOffset) this.settleGesturePreview();
           if (fromFilmstrip && this.filmstripFinishAfterDecode) this.finishFilmstripScroll();
         }
         return;
@@ -460,7 +469,10 @@ export const withImagePreviewGallery = (Base) =>
         (fromFilmstrip && !this.filmstripScrolling) ||
         (motion && this.gestureNavigationBlocked())
       ) {
-        if (request === this.renderRequest) this.pendingIndex = undefined;
+        if (request === this.renderRequest) {
+          this.pendingIndex = undefined;
+          if (swipeOffset) this.clearGesturePreview();
+        }
         return;
       }
 
@@ -481,6 +493,10 @@ export const withImagePreviewGallery = (Base) =>
       if (this.informationOpen) this.updateInformation();
 
       if (motion) {
+        if (swipeOffset) {
+          this.rail.style.setProperty("--image-swipe-offset", `${swipeOffset}px`);
+          this.rail.style.transform = `translateX(${swipeOffset}px)`;
+        }
         const expectedAnimationName = `site-image-dialog-slide-${motion}`;
         let startMotionTimer;
         let motionStarted = false;
@@ -499,6 +515,8 @@ export const withImagePreviewGallery = (Base) =>
           if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
           this.image.classList.remove("is-awaiting-motion");
           this.rail.removeAttribute("data-direction");
+          this.rail.style.removeProperty("--image-swipe-offset");
+          this.rail.style.removeProperty("transform");
           this.outgoingImage?.remove();
           this.outgoingImage = undefined;
           this.imageMotionTimer = undefined;
@@ -537,6 +555,7 @@ export const withImagePreviewGallery = (Base) =>
           startMotionTimer = undefined;
           motionStartedAt = performance.now();
           this.rail.dataset.direction = motion;
+          this.rail.style.removeProperty("transform");
           this.image.classList.remove("is-awaiting-motion");
           // Count cleanup from the actual animation start. A delayed WebKit
           // frame must not shorten the transition.
@@ -597,17 +616,17 @@ export const withImagePreviewGallery = (Base) =>
       else this.next(animate);
     }
 
-    previous(animate = true) {
+    previous(animate = true, swipeOffset = 0) {
       const current = this.queuedGalleryMove?.index ?? this.pendingIndex ?? this.currentIndex;
-      this.goTo(current - 1, "previous", animate);
+      this.goTo(current - 1, "previous", animate, swipeOffset);
     }
 
-    next(animate = true) {
+    next(animate = true, swipeOffset = 0) {
       const current = this.queuedGalleryMove?.index ?? this.pendingIndex ?? this.currentIndex;
-      this.goTo(current + 1, "next", animate);
+      this.goTo(current + 1, "next", animate, swipeOffset);
     }
 
-    goTo(index, motion, animate = true) {
+    goTo(index, motion, animate = true, swipeOffset = 0) {
       if (this.items.length < 1 || this.gestureNavigationBlocked()) return;
 
       if (this.filmstripScrolling) this.resetFilmstripInteraction(false);
@@ -621,6 +640,6 @@ export const withImagePreviewGallery = (Base) =>
         return;
       }
       this.pendingIndex = target;
-      void this.renderCurrent(motion, target, animate);
+      void this.renderCurrent(motion, target, animate, false, swipeOffset);
     }
   };
