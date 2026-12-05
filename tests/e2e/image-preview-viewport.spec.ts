@@ -525,7 +525,9 @@ test("changes photo and backdrop opacity evenly during a vertical swipe", async 
   await expect(dialog).toHaveJSProperty("open", true);
 });
 
-test("keeps the same fade rate when swiping away from an edge", async ({ page }) => {
+test("keeps the same fade rate from the top, center and bottom in either direction", async ({
+  page,
+}) => {
   const { dialog } = await openLightbox(page);
   const stage = dialog.locator("[data-image-dialog-stage]");
   await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0.82");
@@ -536,7 +538,9 @@ test("keeps the same fade rate when swiping away from an edge", async ({ page })
     return [
       { start: top + height / 2, direction: 1 },
       { start: top + 55, direction: 1 },
+      { start: top + 55, direction: -1 },
       { start: top + height / 2, direction: -1 },
+      { start: bottom - 55, direction: 1 },
       { start: bottom - 55, direction: -1 },
     ].map(({ start, direction }, index) => {
       const pointer = (kind: string, offset: number) =>
@@ -552,7 +556,7 @@ test("keeps the same fade rate when swiping away from an edge", async ({ page })
           }),
         );
       pointer("down", 0);
-      const values = [24, 48, 72].map((delta) => {
+      const values = [24, 36, 48].map((delta) => {
         pointer("move", delta);
         return [photo, scrim].map((node) => Number(getComputedStyle(node).opacity));
       });
@@ -561,12 +565,9 @@ test("keeps the same fade rate when swiping away from an edge", async ({ page })
       return values;
     });
   });
-  for (const [center, edge] of [
-    [samples[0], samples[1]],
-    [samples[2], samples[3]],
-  ]) {
-    expect(edge).toEqual(center);
-    for (const [opacity, backdrop] of edge) {
+  for (const sample of samples) {
+    expect(sample).toEqual(samples[0]);
+    for (const [opacity, backdrop] of sample) {
       expect(opacity).toBeGreaterThan(0.7);
       expect(backdrop / 0.82).toBeCloseTo(opacity, 4);
     }
@@ -575,7 +576,7 @@ test("keeps the same fade rate when swiping away from an edge", async ({ page })
 });
 
 for (const direction of [-1, 1]) {
-  test(`reaches zero at the available edge and closes on lost capture (${direction})`, async ({
+  test(`finishes dismissal on lost capture at the edge without speeding up (${direction})`, async ({
     page,
   }) => {
     const { dialog } = await openLightbox(page);
@@ -593,15 +594,22 @@ for (const direction of [-1, 1]) {
       buttons: 1,
     });
     const inProgress = await image.evaluate((element) => Number(getComputedStyle(element).opacity));
-    expect(inProgress).toBeGreaterThan(0);
-    expect(inProgress).toBeLessThan(0.7);
+    const fadeDistance = Math.max(84, box.height / 2 - 5);
+    expect(inProgress).toBeCloseTo(1 - 70 / fadeDistance, 4);
     await stage.dispatchEvent("pointermove", {
       ...pointer,
       clientY: edge - direction * 2,
       buttons: 1,
     });
-    await expect(image).toHaveCSS("opacity", "0");
-    await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0");
+    const atEdge = Math.max(0, 1 - 110 / fadeDistance);
+    expect(
+      await image.evaluate((element) => Number(getComputedStyle(element).opacity)),
+    ).toBeCloseTo(atEdge, 4);
+    expect(
+      await dialog
+        .locator(".scrim")
+        .evaluate((element) => Number(getComputedStyle(element).opacity)),
+    ).toBeCloseTo(atEdge * 0.82, 4);
     await expect(dialog).toHaveJSProperty("open", true);
     await stage.dispatchEvent("lostpointercapture", { ...pointer, clientY: edge - direction * 2 });
     await expect(dialog).toHaveJSProperty("open", false);

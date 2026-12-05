@@ -140,7 +140,7 @@ export const withImagePreviewGestures = (Base) =>
         }
         this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
-        gesture.dismissGeometry ??= this.getDismissGeometry(gesture.y);
+        gesture.dismissGeometry ??= this.getDismissGeometry();
         const { top, bottom } = gesture.dismissGeometry;
         gesture.reachedDismissEdge =
           deltaY < 0 ? event.clientY <= top + 5 : event.clientY >= bottom - 5;
@@ -228,7 +228,7 @@ export const withImagePreviewGestures = (Base) =>
         (Math.abs(deltaY) > DISMISS_DISTANCE ||
           (Math.abs(deltaY) > TAP_DISTANCE * 4 && Math.abs(deltaY) / elapsed > DISMISS_VELOCITY));
       if (verticalDismiss) {
-        const geometry = gesture.dismissGeometry ?? this.getDismissGeometry(gesture.y);
+        const geometry = gesture.dismissGeometry ?? this.getDismissGeometry();
         this.applyGesturePreview(0, deltaY, geometry);
         this.finishVerticalSwipe(deltaY);
         return;
@@ -258,13 +258,12 @@ export const withImagePreviewGestures = (Base) =>
       const resume = gesture?.interrupted && !gesture?.tookOver;
       this.pointerGesture = undefined;
       this.stage.removeAttribute("data-image-dragging");
-      // A completed swipe can lose pointer capture at browser chrome. Do not
-      // bring the fully faded photo back; ordinary mid-drag cancellations still settle.
+      // A deliberate swipe can lose capture at the browser edge. Finish the
+      // fade from its current opacity; ordinary mid-drag cancellations still settle.
       if (
         gesture?.axis === "vertical" &&
         gesture.reachedDismissEdge &&
         Math.abs(this.gestureOffsetY) >= DISMISS_DISTANCE &&
-        this.gestureScrimOpacity === 0 &&
         !this.gestureNavigationBlocked()
       ) {
         this.finishVerticalSwipe(this.gestureOffsetY);
@@ -326,22 +325,9 @@ export const withImagePreviewGestures = (Base) =>
       );
     }
 
-    getDismissGeometry(startY) {
+    getDismissGeometry() {
       const { top, bottom, height } = this.stage.getBoundingClientRect();
-      return { top, bottom, startY, normalDistance: Math.max(DISMISS_DISTANCE, height / 2 - 5) };
-    }
-
-    getDismissProgress({ top, bottom, startY, normalDistance }, offsetY) {
-      const travel = Math.abs(offsetY);
-      const base = travel / normalDistance;
-      const available = Math.max(
-        DISMISS_DISTANCE,
-        (offsetY < 0 ? startY - top : bottom - startY) - 5,
-      );
-      if (available >= normalDistance) return clamp(base, 0, 1);
-      // Keep the initial slope everywhere. Only catch up in the latter half
-      // of a short path, so the photo is gone before capture hits the edge.
-      return clamp(Math.max(base, 2 * (travel / available) - 1), 0, 1);
+      return { top, bottom, fadeDistance: Math.max(DISMISS_DISTANCE, height / 2 - 5) };
     }
 
     finishVerticalSwipe(deltaY) {
@@ -372,12 +358,8 @@ export const withImagePreviewGestures = (Base) =>
       if (distance > 0.1) {
         const verticalGesture = Math.abs(this.gestureOffsetY) > Math.abs(this.gestureOffsetX);
         if (verticalGesture) {
-          const geometry =
-            dismissGeometry ??
-            this.getDismissGeometry(
-              this.stage.getBoundingClientRect().top + this.stage.clientHeight / 2,
-            );
-          const progress = this.getDismissProgress(geometry, this.gestureOffsetY);
+          const { fadeDistance } = dismissGeometry ?? this.getDismissGeometry();
+          const progress = clamp(Math.abs(this.gestureOffsetY) / fadeDistance, 0, 1);
 
           if (progress > 0) {
             const imageOpacity = 1 - progress;
