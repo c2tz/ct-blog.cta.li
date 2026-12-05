@@ -256,7 +256,7 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
     () => matchMedia("(hover: none) and (pointer: coarse)").matches,
   );
   await expect(shell).toHaveCSS("touch-action", "auto");
-  await expect(stage).toHaveCSS("touch-action", touchOnly ? "pinch-zoom" : "auto");
+  await expect(stage).toHaveCSS("touch-action", touchOnly ? "none" : "auto");
   await expect(image).toHaveCSS("touch-action", "auto");
   await mouseDrag(page, stage, -180, 0);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");

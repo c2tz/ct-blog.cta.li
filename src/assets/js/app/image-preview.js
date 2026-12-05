@@ -13,6 +13,7 @@ import { withImagePreviewGestures } from "./image-preview/gestures.js";
 import { withImagePreviewInformation } from "./image-preview/information.js";
 import { withImagePreviewLifecycle } from "./image-preview/lifecycle.js";
 import { withImagePreviewToolbar } from "./image-preview/toolbar.js";
+import { PhotoZoom } from "./image-preview/photo-zoom.js";
 import { withImagePreviewViewport } from "./image-preview/viewport.js";
 import { initMaterialMotion } from "./material-motion.js";
 import { areSiteAnimationsEnabled } from "./site-motion.js";
@@ -105,6 +106,11 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.clearGestureScrim();
     this.syncBrowserZoomState();
     this.renderFullscreenState();
+    this.photoZoom = new PhotoZoom(
+      this,
+      requiredElement(dialog, "[data-photo-zoom-controls]"),
+      this.abortController.signal,
+    );
     this.bindEvents();
   }
 
@@ -274,6 +280,7 @@ class ImagePreviewController extends ImagePreviewControllerBase {
                 this.previousButton,
                 this.nextButton,
                 this.activeThumbnail,
+                ...this.photoZoom.focusables,
                 this.closeButton,
               ],
         );
@@ -346,7 +353,8 @@ class ImagePreviewController extends ImagePreviewControllerBase {
       event.altKey ||
       event.ctrlKey ||
       event.metaKey ||
-      this.informationOpen
+      this.informationOpen ||
+      event.composedPath().includes(this.photoZoom.range)
     ) {
       return;
     }

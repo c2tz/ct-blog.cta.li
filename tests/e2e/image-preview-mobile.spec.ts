@@ -1,4 +1,4 @@
-import { expect, test, openLightbox, swipe } from "./image-preview-fixture";
+import { expect, test, openLightbox, swipe, tap } from "./image-preview-fixture";
 
 for (const motion of ["off", "on"] as const) {
   test(`keeps the first phone swipe from snapping back with motion ${motion}`, async ({
@@ -19,7 +19,7 @@ for (const motion of ["off", "on"] as const) {
     await expect(dialog.getByRole("button", { name: "Image précédente" })).toBeHidden();
     await expect(dialog.getByRole("button", { name: "Image suivante" })).toBeHidden();
     await expect(image).toHaveCSS("padding-bottom", "0px");
-    await expect(stage).toHaveCSS("touch-action", "pinch-zoom");
+    await expect(stage).toHaveCSS("touch-action", "none");
 
     await page.evaluate(() => {
       const decode = HTMLImageElement.prototype.decode;
@@ -149,4 +149,108 @@ test("holds the rail when a finger returns and skips the next rapid finish", asy
   await expect(status).toHaveText(/^Image 1 sur 2/);
   await expect(rail).not.toHaveAttribute("data-direction");
   await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+});
+
+test("pinches the photo without moving or scaling the lightbox or page", async ({
+  page,
+  browserName,
+}) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)),
+    "Touch-only gallery layout",
+  );
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = stage.locator("[data-image-dialog-image]");
+  const source = await image.getAttribute("src");
+  const box = (await stage.boundingBox())!;
+  const x = Math.round(box.x + box.width / 2);
+  const y = Math.round(box.y + box.height / 2);
+  await expect(dialog.getByRole("button", { name: "Zoom avant" })).toBeHidden();
+
+  const cdp = browserName === "chromium" ? await page.context().newCDPSession(page) : null;
+  const fingers = async (near: number, far: number) => {
+    if (cdp) {
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [{ x: x - near, y, id: 1 }],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchStart",
+        touchPoints: [
+          { x: x - near, y, id: 1 },
+          { x: x + near, y, id: 2 },
+        ],
+      });
+      await cdp.send("Input.dispatchTouchEvent", {
+        type: "touchMove",
+        touchPoints: [
+          { x: x - far, y, id: 1 },
+          { x: x + far, y, id: 2 },
+        ],
+      });
+      return;
+    }
+    for (const [type, span] of [
+      ["pointerdown", near],
+      ["pointermove", far],
+    ] as const) {
+      for (const [id, sign] of [
+        [61, -1],
+        [62, 1],
+      ] as const) {
+        await stage.dispatchEvent(type, {
+          pointerType: "touch",
+          pointerId: id,
+          isPrimary: id === 61,
+          clientX: x + sign * span,
+          clientY: y,
+          button: 0,
+          buttons: 1,
+          bubbles: true,
+        });
+      }
+    }
+  };
+  const release = async () => {
+    if (cdp) return cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
+    for (const id of [61, 62]) {
+      await stage.dispatchEvent("pointerup", {
+        pointerType: "touch",
+        pointerId: id,
+        isPrimary: id === 61,
+        clientX: x,
+        clientY: y,
+        bubbles: true,
+      });
+    }
+  };
+  const scale = () =>
+    image.evaluate((element) => {
+      const transform = getComputedStyle(element).transform;
+      return transform === "none" ? 1 : new DOMMatrixReadOnly(transform).m11;
+    });
+
+  await fingers(32, 96);
+  await expect(stage).toHaveAttribute("data-photo-zoomed", "");
+  await expect.poll(scale).toBeCloseTo(3, 0);
+  expect(await stage.boundingBox()).toEqual(box);
+  expect(await page.evaluate(() => visualViewport!.scale)).toBe(1);
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(image).toBeVisible();
+  await release();
+
+  await fingers(96, 22);
+  await expect.poll(scale).toBe(1);
+  expect(await stage.boundingBox()).toEqual(box);
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(image).toBeVisible();
+  await release();
+  await cdp?.detach();
+  await expect(stage).not.toHaveAttribute("data-photo-zoomed");
+
+  await tap(stage, 71);
+  await tap(stage, 72);
+  await expect.poll(scale).toBe(2.5);
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 1 sur 2/);
 });

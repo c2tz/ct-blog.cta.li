@@ -77,6 +77,7 @@ export const withImagePreviewGestures = (Base) =>
       this.pointerGesture = {
         axis: null,
         isTouch,
+        localTouch: event.pointerType === "touch" && this.photoZoom.supportsTouch,
         interrupted,
         horizontalOrigin: 0,
         width: this.stage.clientWidth,
@@ -239,7 +240,7 @@ export const withImagePreviewGestures = (Base) =>
         Math.abs(deltaY) <= TAP_DISTANCE
       ) {
         this.clearGesturePreview();
-        this.handleTap(pointer);
+        this.handleTap(pointer, gesture.localTouch);
       } else {
         this.settleGesturePreview();
       }
@@ -480,6 +481,7 @@ export const withImagePreviewGestures = (Base) =>
     }
 
     resetView() {
+      this.photoZoom?.reset();
       if (this.gestureSettleTimer) window.clearTimeout(this.gestureSettleTimer);
       this.gestureSettleTimer = undefined;
       this.clearSwipeNeighbor();
@@ -517,7 +519,7 @@ export const withImagePreviewGestures = (Base) =>
       this.setControlsVisible(true);
     };
 
-    handleTap(pointer) {
+    handleTap(pointer, touch = false) {
       const now = Date.now();
       const lastTap = this.lastTap;
 
@@ -528,6 +530,7 @@ export const withImagePreviewGestures = (Base) =>
       ) {
         this.clearTapTimer();
         this.lastTap = undefined;
+        if (touch) this.photoZoom.toggle(pointer);
         this.setControlsVisible(true);
         return;
       }
@@ -552,6 +555,7 @@ export const withImagePreviewGestures = (Base) =>
       this.filmstrip.toggleAttribute("inert", !visible);
       this.arrows.toggleAttribute("inert", !visible);
       this.toolbar.toggleAttribute("inert", !visible);
+      this.photoZoom?.controls.toggleAttribute("inert", !visible);
       if (visible) this.toolbar.removeAttribute("aria-hidden");
       else this.toolbar.setAttribute("aria-hidden", "true");
     }

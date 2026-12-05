@@ -184,6 +184,36 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   await expect(nativeDialog).toBeHidden();
 });
 
+test("provides an independent photo zoom slider and buttons on desktop", async ({ page }) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)),
+    "Desktop zoom controls",
+  );
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = stage.locator("[data-image-dialog-image]");
+  const source = await image.getAttribute("src");
+  const box = await stage.boundingBox();
+  const plus = dialog.getByRole("button", { name: "Zoom avant" });
+  const minus = dialog.getByRole("button", { name: "Zoom arrière" });
+  const slider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+  await expect(minus).toBeDisabled();
+  await plus.click();
+  await expect(stage).toHaveAttribute("data-photo-zoomed", "");
+  await expect(slider).toHaveAttribute("aria-valuetext", "150 %");
+  await slider.press("End");
+  await expect(slider).toHaveAttribute("aria-valuetext", "800 %");
+  await expect(plus).toBeDisabled();
+  await mouseDrag(page, stage, -70, 0);
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(dialog.locator("[data-image-status]")).toHaveText(/^Image 1 sur 2/);
+  expect(await stage.boundingBox()).toEqual(box);
+  await slider.press("Home");
+  await expect(image).toHaveCSS("transform", "none");
+  await expect(stage).not.toHaveAttribute("data-photo-zoomed");
+  await expect(minus).toBeDisabled();
+});
+
 test("preserves the zoom crop during a transient invalid viewport and restores the fitted photo", async ({
   page,
 }) => {

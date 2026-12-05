@@ -244,6 +244,7 @@ html.site-image-dialog-fullscreen body {
   background: transparent;
   box-shadow: none;
   touch-action: auto;
+  transform: var(--photo-local-transform, none);
   transform-origin: center;
   -webkit-user-drag: none;
   user-select: none;
@@ -531,15 +532,68 @@ html.site-image-dialog-fullscreen body {
   background: #000;
 }
 
+.site-image-dialog-zoom {
+  position: absolute;
+  inset: max(0.75rem, env(safe-area-inset-top, 0px)) 0.75rem auto auto;
+  z-index: 4;
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.375rem;
+  border-radius: 999px;
+  background: var(--md-sys-color-surface-container);
+  color: var(--md-sys-color-on-surface);
+}
+
+.site-image-dialog-zoom button {
+  min-width: 2rem;
+  min-height: 2rem;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.site-image-dialog-zoom button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.site-image-dialog-zoom button:focus-visible,
+.site-image-dialog-zoom input:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.site-image-dialog-zoom input {
+  inline-size: clamp(4rem, 11vw, 8rem);
+  accent-color: var(--md-sys-color-primary);
+}
+
+.site-image-dialog-zoom[inert],
+.site-image-dialog-shell[data-browser-zoomed] .site-image-dialog-zoom {
+  display: none;
+}
+
+.site-image-dialog-stage[data-photo-zoomed] [data-image-dialog-image] {
+  will-change: transform;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .site-image-dialog-arrows,
-  .site-image-dialog-filmstrip {
+  .site-image-dialog-filmstrip,
+  .site-image-dialog-zoom {
     display: none;
   }
+}
 
+@media (any-pointer: coarse) {
   .site-image-dialog-stage:not([data-browser-zoomed]) {
-    // The lightbox owns one-finger swipes at 100%; the browser still owns pinch zoom.
-    touch-action: pinch-zoom;
+    // The viewer owns image gestures only inside this surface. Browser/page
+    // zoom remains available outside it and for already magnified pages.
+    touch-action: none;
   }
 }
 

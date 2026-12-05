@@ -217,9 +217,13 @@ test("keeps the toolbar and active thumbnail in the modal keyboard cycle", async
     await pressTabAndExpectFocus(informationButton, previous);
     await pressTabAndExpectFocus(previous, next);
     await pressTabAndExpectFocus(next, selectedThumbnail);
-    await pressTabAndExpectFocus(selectedThumbnail, closeButton);
-    await pressTabAndExpectFocus(closeButton, selectedThumbnail, "Shift+Tab");
-    await pressTabAndExpectFocus(selectedThumbnail, closeButton);
+    const zoomSlider = dialog.getByRole("slider", { name: "Zoom de la photo" });
+    const zoomIn = dialog.getByRole("button", { name: "Zoom avant" });
+    await pressTabAndExpectFocus(selectedThumbnail, zoomSlider);
+    await pressTabAndExpectFocus(zoomSlider, zoomIn);
+    await pressTabAndExpectFocus(zoomIn, closeButton);
+    await pressTabAndExpectFocus(closeButton, zoomIn, "Shift+Tab");
+    await pressTabAndExpectFocus(zoomIn, closeButton);
   }
   await informationButton.dispatchEvent("pointerdown", { button: 0, pointerType: "mouse" });
   await informationButton.locator("button").focus();
