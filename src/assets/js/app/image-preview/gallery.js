@@ -42,6 +42,9 @@ export const withImagePreviewGallery = (Base) =>
       );
       this.pendingIndex = undefined;
       this.galleryArrowClickTimes = {};
+      this.lastTouchSwipeAt = -Infinity;
+      this.clearGalleryArrowProximity();
+      this.arrows.removeAttribute("data-keyboard-focus");
       this.browserZoomed = false;
       this.resetToolbarPosition();
       const richTooltip = sourceImage.closest("[data-site-rich-tooltip][id]");
@@ -446,8 +449,10 @@ export const withImagePreviewGallery = (Base) =>
       index = this.currentIndex,
       animate = true,
       fromFilmstrip = false,
-      swipeOffset = 0,
+      swipe,
     ) {
+      const swipeOffset = swipe?.offset ?? 0;
+      const duration = swipe?.duration ?? GALLERY_MOTION_DURATION_MS;
       const normalizedIndex = ((index % this.items.length) + this.items.length) % this.items.length;
       const item = this.items[normalizedIndex];
       if (!item) return;
@@ -461,6 +466,11 @@ export const withImagePreviewGallery = (Base) =>
           if (fromFilmstrip && this.filmstripFinishAfterDecode) this.finishFilmstripScroll();
         }
         return;
+      }
+      if (request === this.renderRequest && this.rail.hasAttribute("data-touch-hold")) {
+        await new Promise((resolve) => {
+          this.releaseHeldDecode = resolve;
+        });
       }
       if (
         request !== this.renderRequest ||
@@ -493,8 +503,10 @@ export const withImagePreviewGallery = (Base) =>
       if (this.informationOpen) this.updateInformation();
 
       if (motion) {
-        if (swipeOffset) {
+        if (swipe) {
           this.preloadAdjacentImages();
+          this.rail.style.setProperty("--image-gallery-duration", `${duration}ms`);
+          this.rail.style.setProperty("--image-gallery-easing", "cubic-bezier(0.17, 0.83, 0.1, 1)");
           this.rail.style.setProperty("--image-swipe-offset", `${swipeOffset}px`);
           this.rail.style.transform = `translateX(${swipeOffset}px)`;
         }
@@ -516,6 +528,8 @@ export const withImagePreviewGallery = (Base) =>
           if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
           this.image.classList.remove("is-awaiting-motion");
           this.rail.removeAttribute("data-direction");
+          this.rail.style.removeProperty("--image-gallery-duration");
+          this.rail.style.removeProperty("--image-gallery-easing");
           this.rail.style.removeProperty("--image-swipe-offset");
           this.rail.style.removeProperty("transform");
           this.outgoingImage?.remove();
@@ -541,7 +555,7 @@ export const withImagePreviewGallery = (Base) =>
             event.target !== this.rail ||
             event.animationName !== expectedAnimationName ||
             motionStartedAt === undefined ||
-            performance.now() - motionStartedAt < GALLERY_MOTION_DURATION_MS
+            performance.now() - motionStartedAt < duration
           ) {
             return;
           }
@@ -560,10 +574,14 @@ export const withImagePreviewGallery = (Base) =>
           this.image.classList.remove("is-awaiting-motion");
           // Count cleanup from the actual animation start. A delayed WebKit
           // frame must not shorten the transition.
-          this.imageMotionTimer = window.setTimeout(
-            () => finishMotion(true),
-            GALLERY_MOTION_DURATION_MS + 100,
-          );
+          const finishWhenReleased = () => {
+            if (this.rail.hasAttribute("data-touch-hold")) {
+              this.imageMotionTimer = window.setTimeout(finishWhenReleased, duration + 100);
+            } else {
+              finishMotion(true);
+            }
+          };
+          this.imageMotionTimer = window.setTimeout(finishWhenReleased, duration + 100);
         };
         this.imageMotionCleanup = finishMotion;
         this.rail.addEventListener("animationend", handleAnimationEnd);
@@ -603,6 +621,19 @@ export const withImagePreviewGallery = (Base) =>
       else element.removeAttribute(name);
     }
 
+    handleGalleryArrowProximity = (event) => {
+      if (event.pointerType !== "mouse" || this.arrows.hidden) return;
+      const { left, right, width } = this.stage.getBoundingClientRect();
+      const near = Math.min(150, width / 3);
+      this.arrows.toggleAttribute("data-near-previous", event.clientX - left < near);
+      this.arrows.toggleAttribute("data-near-next", right - event.clientX < near);
+    };
+
+    clearGalleryArrowProximity = () => {
+      this.arrows.removeAttribute("data-near-previous");
+      this.arrows.removeAttribute("data-near-next");
+    };
+
     handleGalleryArrowClick(direction, fromPointer) {
       if (!this.isOpen || this.isClosing || this.informationOpen) return;
 
@@ -617,17 +648,17 @@ export const withImagePreviewGallery = (Base) =>
       else this.next(animate);
     }
 
-    previous(animate = true, swipeOffset = 0) {
+    previous(animate = true, swipe) {
       const current = this.queuedGalleryMove?.index ?? this.pendingIndex ?? this.currentIndex;
-      this.goTo(current - 1, "previous", animate, swipeOffset);
+      this.goTo(current - 1, "previous", animate, swipe);
     }
 
-    next(animate = true, swipeOffset = 0) {
+    next(animate = true, swipe) {
       const current = this.queuedGalleryMove?.index ?? this.pendingIndex ?? this.currentIndex;
-      this.goTo(current + 1, "next", animate, swipeOffset);
+      this.goTo(current + 1, "next", animate, swipe);
     }
 
-    goTo(index, motion, animate = true, swipeOffset = 0) {
+    goTo(index, motion, animate = true, swipe) {
       if (this.items.length < 1 || this.gestureNavigationBlocked()) return;
 
       if (this.filmstripScrolling) this.resetFilmstripInteraction(false);
@@ -641,6 +672,6 @@ export const withImagePreviewGallery = (Base) =>
         return;
       }
       this.pendingIndex = target;
-      void this.renderCurrent(motion, target, animate, false, swipeOffset);
+      void this.renderCurrent(motion, target, animate, false, swipe);
     }
   };

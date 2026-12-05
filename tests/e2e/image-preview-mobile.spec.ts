@@ -70,9 +70,10 @@ for (const motion of ["off", "on"] as const) {
         await neighbor.evaluate((element) => (element as HTMLImageElement).naturalWidth),
       ).toBeGreaterThan(0);
       const [current, incoming] = await Promise.all([image.boundingBox(), neighbor.boundingBox()]);
-      expect(incoming!.x).toBeCloseTo(current!.x + current!.width, 0);
+      expect(incoming!.x).toBeCloseTo(current!.x + current!.width + 40, 0);
       await expect(status).toHaveText(/^Image 1 sur 2/);
     }
+    await page.waitForTimeout(110);
     await touch("up", endX);
     await cdp?.detach();
 
@@ -88,6 +89,8 @@ for (const motion of ["off", "on"] as const) {
     if (motion === "on") {
       await expect(rail).toHaveAttribute("data-direction", "next");
       await expect(rail).toHaveCSS("--image-swipe-offset", "-100px");
+      await expect(rail).toHaveCSS("animation-duration", "0.8s");
+      await expect(rail).toHaveCSS("animation-timing-function", "cubic-bezier(0.17, 0.83, 0.1, 1)");
     } else {
       await expect(rail).not.toHaveAttribute("data-direction");
       await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
@@ -97,3 +100,53 @@ for (const motion of ["off", "on"] as const) {
     await expect(status).toHaveText(/^Image 1 sur 2/);
   });
 }
+
+test("holds the rail when a finger returns and skips the next rapid finish", async ({ page }) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)),
+    "Touch-only gallery layout",
+  );
+  await page.locator(".site-motion-trigger").click();
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const rail = stage.locator("[data-image-dialog-rail]");
+  const status = dialog.locator("[data-image-status]");
+  const box = (await stage.boundingBox())!;
+  const x = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  const pointer = (kind: string, dx: number, id: number) =>
+    stage.dispatchEvent(`pointer${kind}`, {
+      pointerType: "touch",
+      isPrimary: true,
+      pointerId: id,
+      clientX: x + dx,
+      clientY: y,
+      button: 0,
+      buttons: kind === "up" ? 0 : 1,
+      bubbles: true,
+    });
+
+  await pointer("down", 50, 41);
+  await pointer("move", -50, 41);
+  await page.waitForTimeout(110);
+  await pointer("up", -50, 41);
+  await expect(rail).toHaveAttribute("data-direction", "next");
+  await expect(status).toHaveText(/^Image 2 sur 2/);
+
+  await pointer("down", -70, 42);
+  await expect(rail).toHaveCSS("animation-play-state", "paused");
+  await expect(rail).toHaveAttribute("data-direction", "next");
+  const frozen = await rail.evaluate((element) => getComputedStyle(element).transform);
+  expect(frozen).not.toBe("none");
+  await page.waitForTimeout(70);
+  await expect(rail).toHaveCSS("transform", frozen);
+  await pointer("up", -70, 42);
+  await expect(rail).toHaveCSS("animation-play-state", "running");
+
+  await pointer("down", -100, 43);
+  await pointer("move", 100, 43);
+  await pointer("up", 100, 43);
+  await expect(status).toHaveText(/^Image 1 sur 2/);
+  await expect(rail).not.toHaveAttribute("data-direction");
+  await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+});

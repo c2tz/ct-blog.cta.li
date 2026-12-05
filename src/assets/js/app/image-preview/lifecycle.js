@@ -56,6 +56,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.clearTapTimer();
       this.lastTap = undefined;
       this.activePointers.clear();
+      this.releaseGalleryTouchHold();
       this.hadMultiPointerGesture = false;
       this.pointerGesture = undefined;
       this.nativeGestureActive = false;

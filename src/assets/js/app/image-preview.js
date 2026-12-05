@@ -137,6 +137,8 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.dialog.addEventListener("cancel", this.handleDialogCancel, options);
     this.dialog.addEventListener("closed", this.handleDialogClosed, options);
     this.dialog.addEventListener("keydown", this.handleDialogKeydown, options);
+    this.shell.addEventListener("pointermove", this.handleGalleryArrowProximity, options);
+    this.shell.addEventListener("pointerleave", this.clearGalleryArrowProximity, options);
     this.stage.addEventListener("pointerdown", this.handlePointerDown, options);
     this.stage.addEventListener("pointermove", this.handlePointerMove, options);
     this.stage.addEventListener("pointerup", this.handlePointerUp, options);
@@ -256,6 +258,7 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   handleDocumentKeydown = (event) => {
     if (this.isOpen) {
       if (event.key === "Tab" && !this.isClosing) {
+        this.arrows.setAttribute("data-keyboard-focus", "");
         if (!this.informationOpen && !this.controlsVisible) this.setControlsVisible(true);
         this.cycleKeyboardFocus(
           event,
@@ -300,6 +303,7 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   };
 
   handlePointerFocusIntent = () => {
+    this.arrows.removeAttribute("data-keyboard-focus");
     this.focusRequest += 1;
     this.pendingTabFocus = undefined;
   };

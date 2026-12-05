@@ -681,7 +681,7 @@ test("supports gallery arrows and touch swipe while taps control the toolbar", a
   });
   expect(frames).toEqual({
     trackWidth: frames.trackWidth,
-    gap: frames.trackWidth,
+    gap: frames.trackWidth + 40,
     childOpacity: ["1", "1"],
     railUsesOnlyTransform: true,
   });

@@ -92,15 +92,21 @@ export const withImagePreviewViewport = (Base) =>
       const shell = this.shell.getBoundingClientRect();
       const left = clamp(viewport.offsetLeft + originX - shell.left, 0, shell.width);
       const top = clamp(viewport.offsetTop + originY - shell.top, 0, shell.height);
-      const width = Math.max(
-        1,
-        Math.min(shell.right, viewport.offsetLeft + originX + viewport.width) - shell.left - left,
-      );
-      const height = Math.max(
-        1,
-        Math.min(shell.bottom, viewport.offsetTop + originY + viewport.height) - shell.top - top,
-      );
+      const width =
+        Math.min(shell.right, viewport.offsetLeft + originX + viewport.width) - shell.left - left;
+      const height =
+        Math.min(shell.bottom, viewport.offsetTop + originY + viewport.height) - shell.top - top;
       const scale = viewport.scale;
+      // Safari can report geometry from different frames while a pinch settles.
+      // Keep the last valid crop instead of showing an effectively black 1px canvas.
+      if (
+        ![left, top, width, height, scale].every(Number.isFinite) ||
+        width <= 1 ||
+        height <= 1 ||
+        scale <= 0
+      ) {
+        return;
+      }
       const previousScale = this.zoomViewport?.scale ?? 1;
       const scrollLeft =
         (this.stage.scrollLeft / previousScale + left - (this.zoomViewport?.left ?? 0)) * scale;

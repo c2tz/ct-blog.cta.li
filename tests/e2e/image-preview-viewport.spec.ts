@@ -184,6 +184,45 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   await expect(nativeDialog).toBeHidden();
 });
 
+test("preserves the zoom crop during a transient invalid viewport and restores the fitted photo", async ({
+  page,
+}) => {
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = dialog.locator("[data-image-dialog-image]");
+  const original = (await image.boundingBox())!;
+  const source = await image.getAttribute("src");
+  const viewport = (scale: number, offset: number) =>
+    page.evaluate(
+      ({ scale, offset }) => {
+        Object.defineProperties(visualViewport, {
+          scale: { configurable: true, value: scale },
+          width: { configurable: true, value: innerWidth / scale },
+          height: { configurable: true, value: innerHeight / scale },
+          offsetLeft: { configurable: true, value: offset },
+        });
+        visualViewport!.dispatchEvent(new Event("resize"));
+      },
+      { scale, offset },
+    );
+
+  await viewport(2, 0);
+  await expect(stage).toHaveAttribute("data-browser-zoomed", "");
+  const crop = (await stage.boundingBox())!;
+  expect(crop.width).toBeGreaterThan(100);
+  await viewport(1.2, 100000);
+  expect((await stage.boundingBox())!.width).toBeCloseTo(crop.width, 0);
+  await expect(image).toHaveAttribute("src", source!);
+  await expect(image).toBeVisible();
+
+  await viewport(1, 0);
+  await expect(stage).not.toHaveAttribute("data-browser-zoomed");
+  const restored = (await image.boundingBox())!;
+  expect(restored.width).toBeCloseTo(original.width, 0);
+  expect(restored.x).toBeCloseTo(original.x, 0);
+  await expect(image).toHaveAttribute("src", source!);
+});
+
 test("uses image displacement for dismissal opacity regardless of the grab position", async ({
   page,
 }) => {

@@ -4,6 +4,7 @@ import {
   DOUBLE_TAP_MS,
   IMAGE_DIALOG_SCRIM_OPACITY,
   DRAG_AXIS_LOCK_DISTANCE,
+  GALLERY_ARROW_REPEAT_MS,
   DISMISS_DISTANCE,
   DISMISS_FADE_END_RATIO,
   DISMISS_FADE_START_RATIO,
@@ -61,6 +62,7 @@ export const withImagePreviewGestures = (Base) =>
       if (this.activePointers.size > 1) {
         this.hadMultiPointerGesture = true;
         this.pointerGesture = undefined;
+        this.releaseGalleryTouchHold();
         this.clearGesturePreview();
         this.stage.removeAttribute("data-image-dragging");
         return;
@@ -69,17 +71,14 @@ export const withImagePreviewGestures = (Base) =>
       this.hadMultiPointerGesture = false;
       const isTouch =
         event.pointerType === "touch" && matchMedia("(hover: none) and (pointer: coarse)").matches;
-      // Let a new touch take over immediately instead of waiting for the slide tail.
-      if (isTouch && this.imageMotionCleanup) this.cancelImageMotion();
-      if (isTouch && this.swipeNeighbor) this.clearGesturePreview();
-      if (isTouch && this.pendingIndex !== undefined) {
-        this.renderRequest += 1;
-        this.pendingIndex = undefined;
-        this.clearGesturePreview();
-      }
+      const interrupted =
+        isTouch && Boolean(this.imageMotionCleanup || this.pendingIndex !== undefined);
+      if (interrupted) this.rail.setAttribute("data-touch-hold", "");
       this.pointerGesture = {
         axis: null,
         isTouch,
+        interrupted,
+        horizontalOrigin: 0,
         width: this.stage.clientWidth,
         id: event.pointerId,
         time: Date.now(),
@@ -111,10 +110,37 @@ export const withImagePreviewGestures = (Base) =>
       }
       if (!gesture.axis) return;
 
+      if (gesture.interrupted && !gesture.tookOver) {
+        gesture.tookOver = true;
+        if (gesture.axis === "horizontal") {
+          // Rebase the drag at the current, already translated photo without
+          // ever showing the untransformed frame between gestures.
+          gesture.horizontalOrigin =
+            this.image.getBoundingClientRect().left - this.stage.getBoundingClientRect().left;
+          if (this.pendingIndex !== undefined) {
+            this.renderRequest += 1;
+            this.pendingIndex = undefined;
+          }
+          this.cancelImageMotion();
+        }
+        this.releaseGalleryTouchHold();
+      }
       if (event.pointerType === "mouse" && event.cancelable) event.preventDefault();
       if (gesture.axis === "horizontal" && this.items.length > 1) {
-        const offset = clamp(deltaX, -gesture.width, gesture.width);
-        if (gesture.isTouch) this.showSwipeNeighbor(offset);
+        const travel = gesture.width + (gesture.isTouch ? 40 : 0);
+        const offset = clamp(deltaX + gesture.horizontalOrigin, -travel, travel);
+        if (gesture.isTouch) {
+          const now = performance.now();
+          const previous = gesture.lastMove;
+          gesture.lastMove = {
+            offset,
+            time: now,
+            speed: previous
+              ? Math.abs(offset - previous.offset) / Math.max(1, now - previous.time)
+              : Math.abs(offset) / Math.max(1, Date.now() - gesture.time),
+          };
+          this.showSwipeNeighbor(offset);
+        }
         this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
         this.applyGesturePreview(0, deltaY);
@@ -127,6 +153,7 @@ export const withImagePreviewGestures = (Base) =>
       const pointer = { x: event.clientX, y: event.clientY };
 
       this.activePointers.delete(event.pointerId);
+      if (this.activePointers.size === 0) this.releaseGalleryTouchHold();
       try {
         this.stage.releasePointerCapture(event.pointerId);
       } catch {}
@@ -143,6 +170,8 @@ export const withImagePreviewGestures = (Base) =>
       this.pointerGesture = undefined;
       this.stage.removeAttribute("data-image-dragging");
       if (!gesture || gesture.id !== event.pointerId || gesture.kind === "pan") return;
+      // A finger that only rested on an in-flight transition resumes it.
+      if (gesture.interrupted && !gesture.tookOver) return;
       if (this.gestureNavigationBlocked()) {
         this.clearGesturePreview();
         return;
@@ -168,12 +197,28 @@ export const withImagePreviewGestures = (Base) =>
             Math.abs(deltaX) / elapsed > SWIPE_VELOCITY));
 
       if (horizontalSwipe) {
+        const offset = gesture.isTouch ? this.gestureOffsetX : 0;
+        if (gesture.horizontalOrigin && Math.sign(offset) !== Math.sign(deltaX)) {
+          this.settleGesturePreview();
+          return;
+        }
+
         // Keep the dragged frame until the replacement is decoded. Snapping
         // back here before swapping was visible even with animations off.
-        const swipeOffset = gesture.isTouch ? this.gestureOffsetX : 0;
-        if (!swipeOffset) this.clearGesturePreview();
-        if (deltaX < 0) this.next(true, Math.min(0, swipeOffset));
-        else this.previous(true, Math.max(0, swipeOffset));
+        const move = gesture.lastMove;
+        const now = performance.now();
+        const speed = move && now - move.time < 100 ? move.speed : 0;
+        const swipe =
+          offset && Math.sign(offset) === Math.sign(deltaX)
+            ? { offset, duration: Math.round(clamp(800 - 100 * speed, 50, 800)) }
+            : undefined;
+        const animate =
+          !gesture.isTouch ||
+          (speed < 1.5 && now - this.lastTouchSwipeAt >= GALLERY_ARROW_REPEAT_MS);
+        if (gesture.isTouch) this.lastTouchSwipeAt = now;
+        if (!swipe) this.clearGesturePreview();
+        if (deltaX < 0) this.next(animate, swipe);
+        else this.previous(animate, swipe);
         return;
       }
 
@@ -206,11 +251,20 @@ export const withImagePreviewGestures = (Base) =>
       if (!this.activePointers.delete(event.pointerId) || this.isClosing) return;
       if (this.activePointers.size > 0) return;
 
+      this.releaseGalleryTouchHold();
       this.hadMultiPointerGesture = false;
+      const resume = this.pointerGesture?.interrupted && !this.pointerGesture?.tookOver;
       this.pointerGesture = undefined;
       this.stage.removeAttribute("data-image-dragging");
-      this.settleGesturePreview();
+      if (!resume) this.settleGesturePreview();
     };
+
+    releaseGalleryTouchHold() {
+      this.rail.removeAttribute("data-touch-hold");
+      const release = this.releaseHeldDecode;
+      this.releaseHeldDecode = undefined;
+      release?.();
+    }
 
     handleNativeGestureStart = () => {
       if (!this.isOpen) return;
@@ -345,7 +399,8 @@ export const withImagePreviewGestures = (Base) =>
         this.rail.append(neighbor);
         this.swipeNeighbor = neighbor;
       }
-      neighbor.style.left = `${direction * 100}%`;
+      const operator = direction > 0 ? "+" : "-";
+      neighbor.style.left = `calc(${direction * 100}% ${operator} var(--image-gallery-gap))`;
       neighbor.style.transform = `translate3d(${offset}px, 0, 0)`;
     }
 
@@ -448,6 +503,7 @@ export const withImagePreviewGestures = (Base) =>
         } catch {}
       }
       this.activePointers.clear();
+      this.releaseGalleryTouchHold();
       this.hadMultiPointerGesture = false;
       this.pointerGesture = undefined;
       this.stage.removeAttribute("data-image-dragging");

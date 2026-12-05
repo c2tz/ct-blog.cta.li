@@ -174,6 +174,45 @@ test("changes photos with keyboard arrows without starting a slide", async ({ pa
   await expect(rail).not.toHaveAttribute("data-direction");
 });
 
+test("reveals only the nearby desktop arrow and keeps arrows keyboard-visible", async ({
+  page,
+}) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: hover) and (pointer: fine)").matches)),
+    "Mouse-only gallery controls",
+  );
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const previous = dialog.locator("[data-image-previous]");
+  const next = dialog.locator("[data-image-next]");
+  const [box, left, right] = await Promise.all([
+    stage.boundingBox(),
+    previous.boundingBox(),
+    next.boundingBox(),
+  ]);
+  if (!box || !left || !right) throw new Error("Missing gallery geometry");
+  const y = box.y + box.height / 2;
+  expect(left.x - box.x).toBeCloseTo(40, 0);
+  expect(box.x + box.width - right.x - right.width).toBeCloseTo(40, 0);
+  expect(left.y + left.height / 2).toBeCloseTo(y - 34, 0);
+
+  await page.mouse.move(box.x + box.width / 2, y);
+  await expect(previous).toHaveCSS("opacity", "0");
+  await expect(next).toHaveCSS("opacity", "0");
+  await page.mouse.move(box.x + 120, y);
+  await expect(previous).toHaveCSS("opacity", "1");
+  await expect(next).toHaveCSS("opacity", "0");
+  await page.mouse.move(box.x + box.width - 120, y);
+  await expect(previous).toHaveCSS("opacity", "0");
+  await expect(next).toHaveCSS("opacity", "1");
+  await page.mouse.move(box.x + box.width / 2, y);
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expectFocusWithin(previous);
+  await expect(previous).toHaveCSS("opacity", "1");
+  await expect(next).toHaveCSS("opacity", "0");
+});
+
 test("skips a slide during rapid pointer clicks and animates again after a pause", async ({
   page,
 }) => {
