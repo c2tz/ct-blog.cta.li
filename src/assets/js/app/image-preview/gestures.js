@@ -142,7 +142,11 @@ export const withImagePreviewGestures = (Base) =>
         }
         this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
-        this.applyGesturePreview(0, deltaY);
+        gesture.dismissGeometry ??= this.getDismissGeometry(gesture.y);
+        const { top, bottom, distance } = gesture.dismissGeometry;
+        gesture.reachedDismissEdge =
+          deltaY < 0 ? event.clientY <= top + 5 : event.clientY >= bottom - 5;
+        this.applyGesturePreview(0, deltaY, distance);
       }
     };
 
@@ -226,9 +230,9 @@ export const withImagePreviewGestures = (Base) =>
         (Math.abs(deltaY) > DISMISS_DISTANCE ||
           (Math.abs(deltaY) > TAP_DISTANCE * 4 && Math.abs(deltaY) / elapsed > DISMISS_VELOCITY));
       if (verticalDismiss) {
-        this.swipeDismissActive = true;
-        this.swipeDismissScrimOpacity = this.gestureScrimOpacity ?? IMAGE_DIALOG_SCRIM_OPACITY;
-        this.requestClose(deltaY < 0 ? "swipe-up" : "swipe-down");
+        const { distance } = gesture.dismissGeometry ?? this.getDismissGeometry(gesture.y);
+        this.applyGesturePreview(0, deltaY, distance);
+        this.finishVerticalSwipe(deltaY);
         return;
       }
 
@@ -252,9 +256,22 @@ export const withImagePreviewGestures = (Base) =>
 
       this.releaseGalleryTouchHold();
       this.hadMultiPointerGesture = false;
-      const resume = this.pointerGesture?.interrupted && !this.pointerGesture?.tookOver;
+      const gesture = this.pointerGesture;
+      const resume = gesture?.interrupted && !gesture?.tookOver;
       this.pointerGesture = undefined;
       this.stage.removeAttribute("data-image-dragging");
+      // A completed swipe can lose pointer capture at browser chrome. Do not
+      // bring the fully faded photo back; ordinary mid-drag cancellations still settle.
+      if (
+        gesture?.axis === "vertical" &&
+        gesture.reachedDismissEdge &&
+        Math.abs(this.gestureOffsetY) >= DISMISS_DISTANCE &&
+        this.gestureScrimOpacity === 0 &&
+        !this.gestureNavigationBlocked()
+      ) {
+        this.finishVerticalSwipe(this.gestureOffsetY);
+        return;
+      }
       if (!resume) this.settleGesturePreview();
     };
 
@@ -311,7 +328,30 @@ export const withImagePreviewGestures = (Base) =>
       );
     }
 
-    applyViewTransform() {
+    getDismissGeometry(startY) {
+      const { top, bottom, width, height } = this.stage.getBoundingClientRect();
+      const fittedHeight = Math.min(
+        height,
+        (width * (this.image.naturalHeight || 1)) / (this.image.naturalWidth || 1),
+      );
+      const exitDistance = Math.max(DISMISS_DISTANCE, (height + fittedHeight) / 2);
+      // The starting point can be closer to one edge. Use that shorter
+      // distance for both directions so the pointer can reach 0% either way.
+      const distance = clamp(
+        Math.min(startY - top, bottom - startY) - 5,
+        DISMISS_DISTANCE,
+        exitDistance,
+      );
+      return { top, bottom, distance };
+    }
+
+    finishVerticalSwipe(deltaY) {
+      this.swipeDismissActive = true;
+      this.swipeDismissScrimOpacity = this.gestureScrimOpacity ?? IMAGE_DIALOG_SCRIM_OPACITY;
+      this.requestClose(deltaY < 0 ? "swipe-up" : "swipe-down");
+    }
+
+    applyViewTransform(fadeDistance) {
       if (this.isBrowserZoomed()) {
         this.image.style.removeProperty("opacity");
         this.image.style.removeProperty("transform");
@@ -333,17 +373,11 @@ export const withImagePreviewGestures = (Base) =>
       if (distance > 0.1) {
         const verticalGesture = Math.abs(this.gestureOffsetY) > Math.abs(this.gestureOffsetX);
         if (verticalGesture) {
-          const stageRect = this.stage.getBoundingClientRect();
-          // The same image displacement must produce the same fade, regardless
-          // of where the user grabbed it or the direction of dismissal.
-          const fittedHeight = Math.min(
-            stageRect.height,
-            (stageRect.width * (this.image.naturalHeight || 1)) / (this.image.naturalWidth || 1),
-          );
-          const availableDistance = Math.max(
-            DISMISS_DISTANCE,
-            (stageRect.height + fittedHeight) / 2,
-          );
+          const availableDistance =
+            fadeDistance ??
+            this.getDismissGeometry(
+              this.stage.getBoundingClientRect().top + this.stage.clientHeight / 2,
+            ).distance;
           const fadeStart = availableDistance * DISMISS_FADE_START_RATIO;
           const fadeEnd = availableDistance * DISMISS_FADE_END_RATIO;
           // Tie each opacity step to the distance travelled. Easing here
@@ -409,10 +443,10 @@ export const withImagePreviewGestures = (Base) =>
       this.swipeNeighbor = undefined;
     }
 
-    applyGesturePreview(x, y) {
+    applyGesturePreview(x, y, fadeDistance) {
       this.gestureOffsetX = x;
       this.gestureOffsetY = y;
-      this.applyViewTransform();
+      this.applyViewTransform(fadeDistance);
     }
 
     getDialogScrim() {

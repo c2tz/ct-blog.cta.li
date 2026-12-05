@@ -356,6 +356,40 @@ test("changes photo and backdrop opacity evenly during a vertical swipe", async 
   await expect(dialog).toHaveJSProperty("open", true);
 });
 
+for (const direction of [-1, 1]) {
+  test(`reaches zero at the available edge and closes on lost capture (${direction})`, async ({
+    page,
+  }) => {
+    const { dialog } = await openLightbox(page);
+    const stage = dialog.locator("[data-image-dialog-stage]");
+    const image = stage.locator("[data-image-dialog-image]");
+    const box = (await stage.boundingBox())!;
+    const x = box.x + box.width / 2;
+    const edge = direction < 0 ? box.y : box.y + box.height;
+    const start = edge - direction * 112;
+    const pointer = { pointerId: 77, pointerType: "mouse", button: 0, clientX: x };
+    await stage.dispatchEvent("pointerdown", { ...pointer, clientY: start, buttons: 1 });
+    await stage.dispatchEvent("pointermove", {
+      ...pointer,
+      clientY: edge - direction * 42,
+      buttons: 1,
+    });
+    const inProgress = await image.evaluate((element) => Number(getComputedStyle(element).opacity));
+    expect(inProgress).toBeGreaterThan(0);
+    expect(inProgress).toBeLessThan(0.7);
+    await stage.dispatchEvent("pointermove", {
+      ...pointer,
+      clientY: edge - direction * 2,
+      buttons: 1,
+    });
+    await expect(image).toHaveCSS("opacity", "0");
+    await expect(dialog.locator(".scrim")).toHaveCSS("opacity", "0");
+    await expect(dialog).toHaveJSProperty("open", true);
+    await stage.dispatchEvent("lostpointercapture", { ...pointer, clientY: edge - direction * 2 });
+    await expect(dialog).toHaveJSProperty("open", false);
+  });
+}
+
 test("recovers dismissal from a native gesture with no gestureend at resting zoom", async ({
   page,
 }) => {
