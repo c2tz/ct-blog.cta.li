@@ -5,6 +5,8 @@ const TOUCH_GAP_PX = 10;
 const TOUCH_DECAY_PER_SECOND = 10;
 const TOUCH_VELOCITY_BLEND_SECONDS = 0.06;
 const TOUCH_MAX_SETTLE_MS = 650;
+const TOUCH_SAMPLE_MS = 1000 / 120;
+const TOUCH_LAYER_CLASS = "site-image-dialog-image--touch-layer";
 
 // The reference video's last phase covered 90% of the remaining travel in
 // ~230 ms. Blend to that decay while honoring the velocity at release.
@@ -19,7 +21,16 @@ function settleOffset(from, to, velocity, elapsed) {
       TOUCH_VELOCITY_BLEND_SECONDS *
       (1 - Math.exp(-seconds / TOUCH_VELOCITY_BLEND_SECONDS));
   const remaining = distance * Math.exp(-integral);
-  return Math.abs(remaining) < 0.75 ? to : to - remaining;
+  return Math.abs(remaining) < 1 ? to : to - remaining;
+}
+
+function swipeFrames(from, target, velocity) {
+  const keyframes = [];
+  for (let elapsed = 0; ; elapsed += TOUCH_SAMPLE_MS) {
+    const next = settleOffset(from, target, velocity, elapsed);
+    keyframes.push({ elapsed, next });
+    if (next === target) return { keyframes, duration: elapsed };
+  }
 }
 
 export const withTouchGallery = (Base) =>
@@ -35,7 +46,7 @@ export const withTouchGallery = (Base) =>
           side: 0,
           pixelRatio: window.devicePixelRatio || 1,
         };
-        this.stage.setAttribute("data-gallery-swipe-active", "");
+        this.image.classList.add(TOUCH_LAYER_CLASS);
       }
       const swipe = this.touchGallery;
       const side = -Math.sign(offset);
@@ -46,6 +57,7 @@ export const withTouchGallery = (Base) =>
         const item = this.items[swipe.index];
         const neighbor = document.createElement("img");
         neighbor.className = "site-image-dialog-image site-image-dialog-image--swipe-neighbor";
+        neighbor.classList.add(TOUCH_LAYER_CLASS);
         neighbor.alt = "";
         neighbor.setAttribute("aria-hidden", "true");
         neighbor.decoding = "async";
@@ -98,6 +110,7 @@ export const withTouchGallery = (Base) =>
         return;
       }
 
+      if (this.startTouchCompositorSettle(swipe, from, target, velocity)) return;
       const start = performance.now();
       const frame = (now) => {
         if (this.touchGallery !== swipe) return;
@@ -107,6 +120,57 @@ export const withTouchGallery = (Base) =>
         else swipe.frame = requestAnimationFrame(frame);
       };
       swipe.frame = requestAnimationFrame(frame);
+    }
+
+    startTouchCompositorSettle(swipe, from, target, velocity) {
+      const layers = [{ element: this.image, offset: 0 }];
+      if (swipe.neighbor) layers.push({ element: swipe.neighbor, offset: swipe.side * swipe.step });
+      const timeline = document.timeline;
+      const startTime = timeline?.currentTime;
+      if (
+        typeof startTime !== "number" ||
+        layers.some(({ element }) => typeof element.animate !== "function")
+      ) {
+        return false;
+      }
+
+      const { keyframes, duration } = swipeFrames(from, target, velocity);
+      if (!duration) return false;
+      swipe.animations = [];
+      try {
+        // All transforms run on the compositor and use one clock, rather
+        // than rewriting the two image transforms on every JavaScript frame.
+        for (const { element, offset } of layers) {
+          const animation = element.animate(
+            keyframes.map(({ elapsed, next }) => ({
+              offset: elapsed / duration,
+              transform: `translate3d(${next + offset}px, 0, 0)`,
+            })),
+            { duration, fill: "both" },
+          );
+          swipe.animations.push(animation);
+          animation.startTime = startTime;
+        }
+        swipe.animations[0].onfinish = () => {
+          if (this.touchGallery === swipe) this.finishTouchGallery();
+        };
+        return true;
+      } catch {
+        this.cancelTouchCompositorSettle(swipe);
+        return false;
+      }
+    }
+
+    cancelTouchCompositorSettle(swipe) {
+      for (const animation of swipe.animations ?? []) {
+        animation.onfinish = null;
+        animation.cancel();
+      }
+      swipe.animations = undefined;
+    }
+
+    clearTouchImageLayer() {
+      this.image.classList.remove(TOUCH_LAYER_CLASS);
     }
 
     finishTouchGallery() {
@@ -145,9 +209,9 @@ export const withTouchGallery = (Base) =>
       if (!swipe) return;
       this.touchGallery = undefined;
       if (swipe.frame !== undefined) cancelAnimationFrame(swipe.frame);
+      this.cancelTouchCompositorSettle(swipe);
       swipe.neighbor?.remove();
       this.image.style.removeProperty("transform");
-      this.stage.removeAttribute("data-gallery-swipe-active");
       this.stage.removeAttribute("data-gallery-swipe-settling");
     }
   };

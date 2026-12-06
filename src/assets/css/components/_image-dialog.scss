@@ -132,14 +132,16 @@ html.site-image-dialog-fullscreen body {
   pointer-events: none;
 }
 
-.site-image-dialog-stage[data-gallery-swipe-active] .site-image-dialog-image {
+// The incoming image retains the same compositing layer at zero offset when
+// it becomes the active image. Native zoom uses its normal, unlayered canvas.
+.site-image-dialog-stage:not([data-browser-zoomed]) .site-image-dialog-image--touch-layer {
+  transform: translate3d(0, 0, 0);
   will-change: transform;
 }
 
 .site-image-dialog-image--swipe-neighbor {
   z-index: 1;
   pointer-events: none;
-  will-change: transform;
 }
 
 .site-image-dialog-image--outgoing.is-leaving-next {

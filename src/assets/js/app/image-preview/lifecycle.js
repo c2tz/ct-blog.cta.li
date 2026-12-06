@@ -61,6 +61,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.trackpadSwipeDelta = 0;
       this.nativeGestureActive = false;
       this.zoomGestureCooldownUntil = 0;
+      this.clearTouchImageLayer();
       this.resetView();
       this.resetToolbarPosition();
       this.status.textContent = "";
@@ -179,6 +180,7 @@ export const withImagePreviewLifecycle = (Base) =>
       if (this.informationSizeTimer) window.clearTimeout(this.informationSizeTimer);
       this.informationSizeTimer = undefined;
       this.resetShareFeedback();
+      this.clearTouchImageLayer();
       this.resetView();
       const wasOpen = this.isOpen;
       this.isOpen = false;

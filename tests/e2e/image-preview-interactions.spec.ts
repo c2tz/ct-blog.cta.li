@@ -139,6 +139,7 @@ test("moves both touch slides at a fixed gap and cancels a reversed swipe", asyn
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
   await expect(neighbor).toHaveCount(0);
   await expect(image).toHaveAttribute("data-test-swipe-layer", "incoming");
+  await expect(image).toHaveClass(/site-image-dialog-image--touch-layer/);
   await expect(image).not.toHaveAttribute("aria-hidden");
 
   await swipe(stage, "left", true);
