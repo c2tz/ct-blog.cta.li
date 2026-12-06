@@ -184,6 +184,19 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   await expect(nativeDialog).toBeHidden();
 });
 
+test("uses the available height for a photo in touch landscape", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Requires a touch-enabled browser context.");
+  await page.setViewportSize({ width: 844, height: 390 });
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = dialog.locator("[data-image-dialog-image]");
+  const height = await page.evaluate(() => innerHeight);
+
+  await expect(stage).toHaveCSS("height", `${height}px`);
+  await expect(image).toHaveCSS("height", `${height}px`);
+  await expect(image).toHaveCSS("object-fit", "contain");
+});
+
 test("leaves touch Safari photo geometry alone during native pinch zoom", async ({ page }) => {
   await page.addInitScript(() => {
     const supports = CSS.supports;

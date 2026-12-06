@@ -391,6 +391,17 @@ html.site-image-dialog-fullscreen body {
   }
 }
 
+// The landscape browser viewport is already short. Reserve the side insets
+// for the notch, but let the photo use the available vertical room.
+@media (orientation: landscape) and (pointer: coarse) {
+  .site-image-dialog {
+    width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    width: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    height: 100vh;
+    height: 100dvh;
+  }
+}
+
 @media (max-width: 520px) {
   .site-image-information-dialog {
     width: calc(100dvw - 1rem);

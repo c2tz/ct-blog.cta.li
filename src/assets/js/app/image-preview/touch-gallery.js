@@ -35,10 +35,15 @@ function swipeFrames(from, target, velocity) {
   }
 }
 
-function decodeTouchImage(image, src) {
+async function decodeTouchImage(image, src) {
   if (typeof image.decode === "function") {
     image.src = src;
-    return image.decode().then(() => true, () => false);
+    try {
+      await image.decode();
+      return true;
+    } catch {
+      return false;
+    }
   }
   return new Promise((resolve) => {
     image.addEventListener("load", () => resolve(true), { once: true });
