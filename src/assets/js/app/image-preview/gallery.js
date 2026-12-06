@@ -42,7 +42,7 @@ export const withImagePreviewGallery = (Base) =>
       );
       this.pendingIndex = undefined;
       this.galleryArrowClickTimes = {};
-      this.lastTouchSwipeAt = -Infinity;
+      this.touchSwipeBurst = undefined;
       this.clearGalleryArrowProximity();
       this.arrows.removeAttribute("data-keyboard-focus");
       this.browserZoomed = false;

@@ -101,7 +101,7 @@ for (const motion of ["off", "on"] as const) {
   });
 }
 
-test("holds the rail when a finger returns and skips the next rapid finish", async ({ page }) => {
+test("holds the rail when a finger returns and still animates a separate quick swipe", async ({ page }) => {
   test.skip(
     !(await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)),
     "Touch-only gallery layout",
@@ -147,8 +147,90 @@ test("holds the rail when a finger returns and skips the next rapid finish", asy
   await pointer("move", 100, 43);
   await pointer("up", 100, 43);
   await expect(status).toHaveText(/^Image 1 sur 2/);
-  await expect(rail).not.toHaveAttribute("data-direction");
-  await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+  await expect(rail).toHaveAttribute("data-direction", "previous");
+});
+
+test("keeps isolated flicks animated and skips only a sustained swipe burst", async ({ page }) => {
+  test.skip(
+    !(await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)),
+    "Touch-only gallery layout",
+  );
+  await page.locator(".site-motion-trigger").click();
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const rail = stage.locator("[data-image-dialog-rail]");
+  const status = dialog.locator("[data-image-status]");
+
+  // Drive the gesture clock explicitly so assertion and rendering delays
+  // do not determine whether successive swipes count as a burst.
+  await stage.evaluate((element) => {
+    const rect = element.getBoundingClientRect();
+    const clock = { now: performance.now() };
+    const fixtures = window as Window & {
+      galleryFlick?: (gap: number) => void;
+      restoreGalleryClock?: () => void;
+    };
+    const descriptor = Object.getOwnPropertyDescriptor(performance, "now");
+    Object.defineProperty(performance, "now", {
+      configurable: true,
+      value: () => clock.now,
+    });
+    fixtures.restoreGalleryClock = () => {
+      if (descriptor) Object.defineProperty(performance, "now", descriptor);
+      else Reflect.deleteProperty(performance, "now");
+    };
+    fixtures.galleryFlick = (gap) => {
+      clock.now += gap;
+      const send = (type: string, fraction: number) =>
+        element.dispatchEvent(
+          new PointerEvent(`pointer${type}`, {
+            bubbles: true,
+            pointerType: "touch",
+            isPrimary: true,
+            pointerId: 55,
+            clientX: rect.left + rect.width * fraction,
+            clientY: rect.top + rect.height / 2,
+            button: 0,
+            buttons: type === "up" ? 0 : 1,
+          }),
+        );
+      send("down", 0.96);
+      clock.now += 16;
+      send("move", 0.04);
+      clock.now += 1;
+      send("up", 0.04);
+    };
+  });
+
+  const flick = (gap: number) =>
+    page.evaluate(
+      (delay) =>
+        (window as Window & { galleryFlick?: (gap: number) => void }).galleryFlick?.(delay),
+      gap,
+    );
+  try {
+    await flick(0);
+    await expect(status).toHaveText(/^Image 2 sur 2/);
+    await expect(rail).toHaveAttribute("data-direction", "next");
+    await expect(rail).toHaveCSS("animation-duration", "0.24s");
+
+    await flick(85);
+    await expect(status).toHaveText(/^Image 1 sur 2/);
+    await expect(rail).toHaveAttribute("data-direction", "next");
+
+    await flick(85);
+    await expect(status).toHaveText(/^Image 2 sur 2/);
+    await expect(rail).not.toHaveAttribute("data-direction");
+    await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
+
+    await flick(650);
+    await expect(status).toHaveText(/^Image 1 sur 2/);
+    await expect(rail).toHaveAttribute("data-direction", "next");
+  } finally {
+    await page.evaluate(() =>
+      (window as Window & { restoreGalleryClock?: () => void }).restoreGalleryClock?.(),
+    );
+  }
 });
 
 test("pinches the photo without moving or scaling the lightbox or page", async ({

@@ -4,7 +4,6 @@ import {
   DOUBLE_TAP_MS,
   IMAGE_DIALOG_SCRIM_OPACITY,
   DRAG_AXIS_LOCK_DISTANCE,
-  GALLERY_ARROW_REPEAT_MS,
   DISMISS_DISTANCE,
   DISMISS_VELOCITY,
   SWIPE_DISTANCE,
@@ -16,6 +15,12 @@ import {
   distanceBetween,
   clamp,
 } from "./support.js";
+
+// Skip the release animation only after a sustained run of swipes.
+const SWIPE_BURST_GAP_MS = 180;
+const SWIPE_BURST_RELEASE_MS = 380;
+const SWIPE_BURST_COUNT = 3;
+const MIN_SWIPE_FINISH_MS = 240;
 
 export const withImagePreviewGestures = (Base) =>
   class extends Base {
@@ -56,6 +61,7 @@ export const withImagePreviewGestures = (Base) =>
       } catch {}
 
       if (this.activePointers.size > 1) {
+        this.touchSwipeBurst = undefined;
         this.hadMultiPointerGesture = true;
         this.pointerGesture = undefined;
         this.releaseGalleryTouchHold();
@@ -78,7 +84,7 @@ export const withImagePreviewGestures = (Base) =>
         horizontalOrigin: 0,
         width: this.stage.clientWidth,
         id: event.pointerId,
-        time: Date.now(),
+        time: performance.now(),
         x: event.clientX,
         y: event.clientY,
       };
@@ -134,7 +140,7 @@ export const withImagePreviewGestures = (Base) =>
             time: now,
             speed: previous
               ? Math.abs(offset - previous.offset) / Math.max(1, now - previous.time)
-              : Math.abs(offset) / Math.max(1, Date.now() - gesture.time),
+              : Math.abs(deltaX) / Math.max(1, now - gesture.time),
           };
           this.showSwipeNeighbor(offset);
         }
@@ -172,7 +178,10 @@ export const withImagePreviewGestures = (Base) =>
       this.stage.removeAttribute("data-image-dragging");
       if (!gesture || gesture.id !== event.pointerId || gesture.kind === "pan") return;
       // A finger that only rested on an in-flight transition resumes it.
-      if (gesture.interrupted && !gesture.tookOver) return;
+      if (gesture.interrupted && !gesture.tookOver) {
+        this.touchSwipeBurst = undefined;
+        return;
+      }
       if (this.gestureNavigationBlocked()) {
         this.clearGesturePreview();
         return;
@@ -180,7 +189,8 @@ export const withImagePreviewGestures = (Base) =>
 
       const deltaX = event.clientX - gesture.x;
       const deltaY = event.clientY - gesture.y;
-      const elapsed = Math.max(1, Date.now() - gesture.time);
+      const now = performance.now();
+      const elapsed = Math.max(1, now - gesture.time);
 
       const axis =
         gesture.axis ??
@@ -199,7 +209,21 @@ export const withImagePreviewGestures = (Base) =>
 
       if (horizontalSwipe) {
         const offset = gesture.isTouch ? this.gestureOffsetX : 0;
-        if (gesture.horizontalOrigin && Math.sign(offset) !== Math.sign(deltaX)) {
+        const direction = Math.sign(deltaX);
+        let animate = true;
+        let continuesBurst = false;
+        if (gesture.isTouch) {
+          const previous = this.touchSwipeBurst;
+          continuesBurst =
+            previous?.direction === direction &&
+            gesture.time - previous.releasedAt <= SWIPE_BURST_GAP_MS &&
+            now - previous.releasedAt <= SWIPE_BURST_RELEASE_MS;
+          const count = continuesBurst ? previous.count + 1 : 1;
+          this.touchSwipeBurst = { direction, count, releasedAt: now };
+          animate = count < SWIPE_BURST_COUNT;
+        }
+        // A follow-up in the same direction can commit from its rebased offset.
+        if (!continuesBurst && gesture.horizontalOrigin && Math.sign(offset) !== direction) {
           this.settleGesturePreview();
           return;
         }
@@ -207,22 +231,21 @@ export const withImagePreviewGestures = (Base) =>
         // Keep the dragged frame until the replacement is decoded. Snapping
         // back here before swapping was visible even with animations off.
         const move = gesture.lastMove;
-        const now = performance.now();
         const speed = move && now - move.time < 100 ? move.speed : 0;
         const swipe =
-          offset && Math.sign(offset) === Math.sign(deltaX)
-            ? { offset, duration: Math.round(clamp(800 - 100 * speed, 50, 800)) }
+          continuesBurst || (offset && Math.sign(offset) === direction)
+            ? {
+                offset,
+                duration: Math.round(clamp(800 - 100 * speed, MIN_SWIPE_FINISH_MS, 800)),
+              }
             : undefined;
-        const animate =
-          !gesture.isTouch ||
-          (speed < 1.5 && now - this.lastTouchSwipeAt >= GALLERY_ARROW_REPEAT_MS);
-        if (gesture.isTouch) this.lastTouchSwipeAt = now;
         if (!swipe) this.clearGesturePreview();
         if (deltaX < 0) this.next(animate, swipe);
         else this.previous(animate, swipe);
         return;
       }
 
+      if (gesture.isTouch) this.touchSwipeBurst = undefined;
       const verticalDismiss =
         axis === "vertical" &&
         (Math.abs(deltaY) > DISMISS_DISTANCE ||
@@ -253,6 +276,7 @@ export const withImagePreviewGestures = (Base) =>
       if (this.activePointers.size > 0) return;
 
       this.releaseGalleryTouchHold();
+      this.touchSwipeBurst = undefined;
       this.hadMultiPointerGesture = false;
       const gesture = this.pointerGesture;
       const resume = gesture?.interrupted && !gesture?.tookOver;
