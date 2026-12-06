@@ -151,6 +151,62 @@ test("moves both touch slides at a fixed gap and cancels a reversed swipe", asyn
   await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
 });
 
+test("continues a second touch from the positions already on screen", async ({ page }) => {
+  if ((await page.locator("html").getAttribute("data-motion")) !== "on") {
+    await page.locator(".site-motion-trigger").click();
+  }
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  await swipe(stage, "left");
+  await expect
+    .poll(() => stage.evaluate((element) => element.getAnimations({ subtree: true }).length))
+    .toBe(2);
+
+  const delta = await stage.evaluate((element) => {
+    const outgoing = element.querySelector("[data-image-dialog-image]");
+    const incoming = element.querySelector(".site-image-dialog-image--swipe-neighbor");
+    if (!(outgoing instanceof HTMLElement) || !(incoming instanceof HTMLElement)) return null;
+    for (const animation of [...outgoing.getAnimations(), ...incoming.getAnimations()]) {
+      animation.pause();
+      animation.currentTime = 140;
+    }
+    const offset = (image: HTMLElement) =>
+      new DOMMatrixReadOnly(getComputedStyle(image).transform).m41;
+    const before = [offset(outgoing), offset(incoming)];
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const dispatch = (type: string, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 70,
+          pointerType: "touch",
+          isPrimary: true,
+          clientX,
+          clientY: y,
+        }),
+      );
+    dispatch("pointerdown", x);
+    const after = [offset(outgoing), offset(incoming)];
+    dispatch("pointermove", x + 18);
+    const moved = [offset(outgoing), offset(incoming)];
+    dispatch("pointerup", x + 18);
+    return {
+      incomingStart: before[1],
+      outgoingShift: after[0] - before[0],
+      incomingShift: after[1] - before[1],
+      follow: moved[1] - after[1],
+    };
+  });
+  expect(delta).not.toBeNull();
+  expect(Math.abs(delta!.incomingStart)).toBeGreaterThan(3);
+  expect(Math.abs(delta!.outgoingShift)).toBeLessThan(1);
+  expect(Math.abs(delta!.incomingShift)).toBeLessThan(1);
+  expect(delta!.follow).toBeCloseTo(18, 0);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+});
+
 test("fades the actual scrim continuously during dismissal, with and without motion", async ({
   page,
 }) => {

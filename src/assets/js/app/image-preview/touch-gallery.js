@@ -87,6 +87,8 @@ export const withTouchGallery = (Base) =>
     async settleTouchGallery(advance, velocity = 0) {
       const swipe = this.touchGallery;
       if (!swipe || swipe.settling) return;
+      const settleToken = {};
+      swipe.settleToken = settleToken;
       swipe.settling = true;
       this.stage.setAttribute("data-gallery-swipe-settling", "");
 
@@ -99,7 +101,7 @@ export const withTouchGallery = (Base) =>
             // A late decode error can follow a successfully loaded image.
           }
         }
-        if (this.touchGallery !== swipe) return;
+        if (this.touchGallery !== swipe || swipe.settleToken !== settleToken) return;
         if (neighbor?.complete && neighbor.naturalWidth > 0) swipe.targetIndex = swipe.index;
       }
 
@@ -113,7 +115,7 @@ export const withTouchGallery = (Base) =>
       if (this.startTouchCompositorSettle(swipe, from, target, velocity)) return;
       const start = performance.now();
       const frame = (now) => {
-        if (this.touchGallery !== swipe) return;
+        if (this.touchGallery !== swipe || swipe.settleToken !== settleToken) return;
         const next = settleOffset(from, target, velocity, Math.max(0, now - start));
         this.paintTouchGallery(swipe, next);
         if (next === target) this.finishTouchGallery();
@@ -169,6 +171,54 @@ export const withTouchGallery = (Base) =>
       swipe.animations = undefined;
     }
 
+    interruptTouchGallery() {
+      const swipe = this.touchGallery;
+      if (!swipe?.settling) return 0;
+
+      // Read where Safari is actually painting the rail, not the original
+      // inline translation preserved underneath the compositor animation.
+      const transform = getComputedStyle(this.image).transform;
+      const painted = transform === "none" ? 0 : new DOMMatrixReadOnly(transform).m41;
+      const offset = Number.isFinite(painted) ? painted : swipe.offset;
+      const targetIndex = swipe.targetIndex;
+      const incoming = swipe.neighbor;
+      swipe.settleToken = undefined;
+      swipe.settling = false;
+      swipe.targetIndex = undefined;
+      if (swipe.frame !== undefined) cancelAnimationFrame(swipe.frame);
+      swipe.frame = undefined;
+      this.cancelTouchCompositorSettle(swipe);
+      this.stage.removeAttribute("data-gallery-swipe-settling");
+
+      if (targetIndex !== undefined && incoming && Math.abs(offset) >= swipe.step / 2) {
+        const outgoing = this.image;
+        const outgoingIndex = this.currentIndex;
+        this.promoteTouchImage(incoming);
+        outgoing.removeAttribute("data-image-dialog-image");
+        outgoing.setAttribute("aria-hidden", "true");
+        outgoing.classList.add("site-image-dialog-image--swipe-neighbor");
+        // Rebase around the incoming image without removing the still-visible
+        // edge of the outgoing one or changing either image's screen position.
+        const rebased = offset + swipe.side * swipe.step;
+        swipe.side *= -1;
+        swipe.index = outgoingIndex;
+        swipe.neighbor = outgoing;
+        this.paintTouchGallery(swipe, rebased);
+        this.selectGalleryItem(this.items[targetIndex], targetIndex);
+        this.preloadAdjacentImages();
+      } else {
+        this.paintTouchGallery(swipe, offset);
+      }
+      return swipe.offset;
+    }
+
+    promoteTouchImage(image) {
+      image.classList.remove("site-image-dialog-image--swipe-neighbor");
+      image.removeAttribute("aria-hidden");
+      image.setAttribute("data-image-dialog-image", "");
+      this.image = image;
+    }
+
     clearTouchImageLayer() {
       this.image.classList.remove(TOUCH_LAYER_CLASS);
     }
@@ -194,10 +244,7 @@ export const withTouchGallery = (Base) =>
       const previous = this.image;
       swipe.neighbor = undefined;
       this.cancelTouchGallery();
-      neighbor.classList.remove("site-image-dialog-image--swipe-neighbor");
-      neighbor.removeAttribute("aria-hidden");
-      neighbor.setAttribute("data-image-dialog-image", "");
-      this.image = neighbor;
+      this.promoteTouchImage(neighbor);
       previous.remove();
 
       this.setControlsVisible(true);

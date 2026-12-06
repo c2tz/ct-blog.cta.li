@@ -55,7 +55,11 @@ export const withImagePreviewGestures = (Base) =>
 
       if (this.gestureNavigationBlocked()) return;
 
-      if (this.touchGallery?.settling) this.finishTouchGallery();
+      let touchOriginOffset = 0;
+      if (this.touchGallery?.settling) {
+        if (event.pointerType === "touch") touchOriginOffset = this.interruptTouchGallery();
+        else this.finishTouchGallery();
+      }
       this.hideTooltip();
       this.activePointers.add(event.pointerId);
       if (event.pointerType === "mouse") {
@@ -78,6 +82,7 @@ export const withImagePreviewGestures = (Base) =>
         id: event.pointerId,
         time: Date.now(),
         samples: [],
+        touchOriginOffset,
         x: event.clientX,
         y: event.clientY,
       };
@@ -116,11 +121,12 @@ export const withImagePreviewGestures = (Base) =>
         }
         if (event.pointerType === "touch") {
           this.sampleTouchSwipe(gesture, deltaX);
-          this.updateTouchGallery(deltaX);
+          this.updateTouchGallery(gesture.touchOriginOffset + deltaX);
         } else {
           this.applyGesturePreview(deltaX, 0);
         }
       } else if (gesture.axis === "vertical") {
+        this.cancelTouchGallery();
         this.applyGesturePreview(0, deltaY);
       }
     };
@@ -166,10 +172,12 @@ export const withImagePreviewGestures = (Base) =>
           : null);
       const touchSwipe = event.pointerType === "touch";
       const touchVelocity = touchSwipe ? this.sampleTouchSwipe(gesture, deltaX) : 0;
+      const touchOffset = gesture.touchOriginOffset + deltaX;
       const horizontalSwipe =
         axis === "horizontal" &&
         this.items.length > 1 &&
         (!gesture.horizontalDirection || Math.sign(deltaX) === gesture.horizontalDirection) &&
+        (!touchSwipe || Math.sign(touchOffset) === Math.sign(deltaX)) &&
         (touchSwipe || elapsed <= SWIPE_DURATION_MS) &&
         (Math.abs(deltaX) > SWIPE_DISTANCE ||
           (Math.abs(deltaX) > TAP_DISTANCE * 2 &&
@@ -178,7 +186,7 @@ export const withImagePreviewGestures = (Base) =>
               : Math.abs(deltaX) / elapsed > SWIPE_VELOCITY)));
 
       if (touchSwipe && axis === "horizontal" && (this.touchGallery || horizontalSwipe)) {
-        this.updateTouchGallery(deltaX);
+        this.updateTouchGallery(touchOffset);
         this.trackpadSwipeDelta = 0;
         this.trackpadSwipeLockedUntil = performance.now() + TRACKPAD_SWIPE_LOCK_MS;
         void this.settleTouchGallery(horizontalSwipe, touchVelocity);
@@ -190,6 +198,14 @@ export const withImagePreviewGestures = (Base) =>
         if (deltaX < 0) this.next();
         else this.previous();
         return;
+      }
+
+      if (touchSwipe && this.touchGallery) {
+        if (axis !== "vertical") {
+          void this.settleTouchGallery(false);
+          return;
+        }
+        this.cancelTouchGallery();
       }
 
       const verticalDismiss =
