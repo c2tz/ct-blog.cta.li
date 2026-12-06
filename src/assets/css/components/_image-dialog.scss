@@ -18,16 +18,6 @@ html.site-image-dialog-open {
   overscroll-behavior: none;
 }
 
-@media (pointer: coarse) {
-  html.site-image-dialog-open {
-    background: #000;
-  }
-
-  .site-image-dialog {
-    --md-dialog-scrim-color: #000;
-  }
-}
-
 html.site-image-dialog-fullscreen,
 html.site-image-dialog-fullscreen body {
   background: #000;

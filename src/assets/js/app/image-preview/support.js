@@ -7,9 +7,7 @@ export const FULLSCREEN_EXIT_ICON = "\uE5D1";
 export const FULLSCREEN_ICON = "\uE5D0";
 export const GALLERY_MOTION_DURATION_MS = 320;
 const HISTORY_STATE_KEY = "__siteImageDialog";
-// A translucent backdrop exposes the zoomed page at the viewport edges on iOS.
-const coarsePointer = globalThis.matchMedia?.("(pointer: coarse)").matches;
-export const IMAGE_DIALOG_SCRIM_OPACITY = coarsePointer ? 1 : 0.82;
+export const IMAGE_DIALOG_SCRIM_OPACITY = 0.82;
 export const INFORMATION_LOADING_DELAY_MS = 200;
 export const SHARE_FEEDBACK_DURATION_MS = 2200;
 export const SHARE_ICON = "\uE80D";

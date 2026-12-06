@@ -275,9 +275,7 @@ test("fades the actual scrim continuously during dismissal, with and without mot
       dialog.evaluate((element) =>
         Number(getComputedStyle(element.shadowRoot!.querySelector(".scrim")!).opacity),
       );
-    const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-    const restingOpacity = coarsePointer ? 1 : 0.82;
-    await expect.poll(opacity).toBeCloseTo(restingOpacity, 2);
+    await expect.poll(opacity).toBeCloseTo(0.82, 2);
     const box = (await stage.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
@@ -297,7 +295,7 @@ test("fades the actual scrim continuously during dismissal, with and without mot
     await page.mouse.move(x, y, { steps: 5 });
     await page.mouse.up();
     await expect(dialog).toHaveJSProperty("open", true);
-    await expect.poll(opacity).toBeCloseTo(restingOpacity, 2);
+    await expect.poll(opacity).toBeCloseTo(0.82, 2);
     await page.mouse.move(x, y);
     await page.mouse.down();
     await page.mouse.move(x, y + direction * distance * 0.9, { steps: 6 });

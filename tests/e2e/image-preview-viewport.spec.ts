@@ -128,14 +128,6 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   const image = dialog.locator("[data-image-dialog-image]");
   const status = await dialog.locator("[data-image-status]").textContent();
   const fitted = (await image.boundingBox())!;
-  const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  const restingOpacity = coarsePointer ? 1 : 0.82;
-  const scrim = dialog.locator(".scrim");
-  const expectRestingBackdrop = async () => {
-    await expect(scrim).toHaveCSS("opacity", String(restingOpacity));
-    if (restingOpacity === 1) await expect(scrim).toHaveCSS("background-color", "rgb(0, 0, 0)");
-  };
-  await expectRestingBackdrop();
   // Controlled viewport geometry exercises the same pan bounds on both engines.
   await page.evaluate(() => {
     Object.defineProperties(visualViewport, {
@@ -146,7 +138,6 @@ test("pans magnified images with the mouse and restores dismissal after an imper
     visualViewport!.dispatchEvent(new Event("resize"));
   });
   await expect(stage).toHaveAttribute("data-browser-zoomed", "");
-  await expectRestingBackdrop();
   const magnified = (await image.boundingBox())!;
   expect(magnified.width).toBeCloseTo(fitted.width, 0);
   expect(magnified.height).toBeCloseTo(fitted.height, 0);
@@ -186,7 +177,6 @@ test("pans magnified images with the mouse and restores dismissal after an imper
     visualViewport!.dispatchEvent(new Event("resize"));
   });
   await expect(stage).not.toHaveAttribute("data-browser-zoomed");
-  await expectRestingBackdrop();
   await expect(image).not.toHaveAttribute("style", /translate3d/);
   await expect(stage).toHaveCSS("cursor", "grab");
   await page.waitForTimeout(260);
@@ -254,9 +244,7 @@ test("uses image displacement for dismissal opacity regardless of the grab posit
       await page.mouse.up();
     }
   }
-  const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  const restingOpacity = coarsePointer ? 1 : 0.82;
-  expect(opacities[0]).toBeLessThan(restingOpacity);
+  expect(opacities[0]).toBeLessThan(0.82);
   for (const value of opacities) expect(value).toBeCloseTo(opacities[0], 4);
   await expect(dialog).toHaveJSProperty("open", true);
   await stage.dispatchEvent("pointerdown", {
@@ -298,8 +286,6 @@ test("recovers dismissal from a native gesture with no gestureend at resting zoo
 
 test("dims consent and scroll-to-top beneath the image scrim", async ({ page }) => {
   const { dialog } = await openLightbox(page);
-  const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  const restingOpacity = coarsePointer ? 1 : 0.82;
   // Render the real page controls at the viewport edge, outside the image.
   // Solid patches let pixels verify painting order across shadow/top layers.
   await page.evaluate(() => {
@@ -325,7 +311,7 @@ test("dims consent and scroll-to-top beneath the image scrim", async ({ page }) 
     .poll(() =>
       dialog.locator(".scrim").evaluate((element) => Number(getComputedStyle(element).opacity)),
     )
-    .toBeCloseTo(restingOpacity, 2);
+    .toBeCloseTo(0.82, 2);
   const screenshot = await page.screenshot({ scale: "css" });
   for (const top of [102, 132]) {
     const pixel = await sharp(screenshot)
@@ -333,16 +319,12 @@ test("dims consent and scroll-to-top beneath the image scrim", async ({ page }) 
       .removeAlpha()
       .raw()
       .toBuffer();
-    // Mobile hides the page completely; the desktop scrim still dims it.
-    if (restingOpacity === 1) {
-      for (const channel of pixel) expect(channel).toBeLessThan(5);
-    } else {
-      expect(pixel[0]).toBeGreaterThan(35);
-      expect(pixel[0]).toBeLessThan(60);
-      expect(pixel[1]).toBeLessThan(5);
-      expect(pixel[2]).toBeGreaterThan(35);
-      expect(pixel[2]).toBeLessThan(60);
-    }
+    // Magenta behind an 82% black scrim becomes approximately (46, 0, 46).
+    expect(pixel[0]).toBeGreaterThan(35);
+    expect(pixel[0]).toBeLessThan(60);
+    expect(pixel[1]).toBeLessThan(5);
+    expect(pixel[2]).toBeGreaterThan(35);
+    expect(pixel[2]).toBeLessThan(60);
   }
 });
 
@@ -356,13 +338,11 @@ for (const direction of [-1, 1]) {
     await slowDialogAnimationsForSampling(dialog);
     const stage = dialog.locator("[data-image-dialog-stage]");
     await expect(dialog).toHaveJSProperty("quick", false);
-    const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-    const restingOpacity = coarsePointer ? 1 : 0.82;
     await expect
       .poll(() =>
         dialog.locator(".scrim").evaluate((element) => Number(getComputedStyle(element).opacity)),
       )
-      .toBeCloseTo(restingOpacity, 2);
+      .toBeCloseTo(0.82, 2);
     const box = (await stage.boundingBox())!;
     const x = box.x + box.width / 2;
     const y = box.y + box.height / 2;
@@ -433,13 +413,11 @@ test("still restores a drag genuinely cancelled before release", async ({ page }
   await stage.dispatchEvent("pointermove", { ...pointer, buttons: 1, clientY: 250 });
   await expect(dialog.locator("[data-image-dialog-image]")).toHaveAttribute("style", /translate3d/);
   await stage.dispatchEvent("pointercancel", pointer);
-  const coarsePointer = await page.evaluate(() => matchMedia("(pointer: coarse)").matches);
-  const restingOpacity = coarsePointer ? 1 : 0.82;
   await expect
     .poll(() =>
       dialog.locator(".scrim").evaluate((element) => Number(getComputedStyle(element).opacity)),
     )
-    .toBeCloseTo(restingOpacity, 2);
+    .toBeCloseTo(0.82, 2);
   await expect(dialog.locator("[data-image-dialog-image]")).toHaveCSS("transform", "none");
   await expect(stage).not.toHaveAttribute("data-image-dragging");
   await expect(dialog).toHaveJSProperty("open", true);
