@@ -113,19 +113,34 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 });
 
-test("does not navigate when a touch swipe reverses before release", async ({ page }) => {
+test("moves both touch slides at a fixed gap and cancels a reversed swipe", async ({ page }) => {
   const { dialog } = await openLightbox(page);
   const stage = dialog.locator("[data-image-dialog-stage]");
   const status = dialog.locator("[data-image-status]");
   const image = dialog.locator("[data-image-dialog-image]");
+  const neighbor = stage.locator(".site-image-dialog-image--swipe-neighbor");
 
-  await swipe(stage, "left");
+  await swipe(stage, "left", false, async () => {
+    await expect(neighbor).toBeVisible();
+    await expect(neighbor).toHaveAttribute("aria-hidden", "true");
+    const gap = await stage.evaluate((element) => {
+      const current = element.querySelector("[data-image-dialog-image]");
+      const next = element.querySelector(".site-image-dialog-image--swipe-neighbor");
+      if (!(current instanceof HTMLElement) || !(next instanceof HTMLElement)) return -1;
+      const currentOffset = new DOMMatrixReadOnly(getComputedStyle(current).transform).m41;
+      const nextOffset = new DOMMatrixReadOnly(getComputedStyle(next).transform).m41;
+      return nextOffset - currentOffset - element.clientWidth;
+    });
+    expect(gap).toBeCloseTo(10, 0);
+    await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+  });
   await trackpadSwipe(stage, -100);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+  await expect(neighbor).toHaveCount(0);
 
   await swipe(stage, "left", true);
-  await expect(image).toHaveClass(/is-gesture-settling/);
-  await expect(image).not.toHaveClass(/is-gesture-settling/);
+  await expect(neighbor).toHaveCount(0);
+  await expect(image).not.toHaveAttribute("style", /translate3d/);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 
   await swipe(stage, "right");

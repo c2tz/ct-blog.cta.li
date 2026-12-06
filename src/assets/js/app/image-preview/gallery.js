@@ -145,17 +145,14 @@ export const withImagePreviewGallery = (Base) =>
       return Number.isFinite(value) && value > 0 ? value : undefined;
     }
 
-    async renderCurrent(motion, index = this.currentIndex, swipeOffset = 0) {
+    async renderCurrent(motion, index = this.currentIndex) {
       const normalizedIndex = ((index % this.items.length) + this.items.length) % this.items.length;
       const item = this.items[normalizedIndex];
       if (!item) return;
       const request = ++this.renderRequest;
 
       if (motion && !(await decodeImageSource(item.src))) {
-        if (request === this.renderRequest) {
-          this.pendingIndex = undefined;
-          if (swipeOffset && !this.pointerGesture) this.settleGesturePreview();
-        }
+        if (request === this.renderRequest) this.pendingIndex = undefined;
         return;
       }
       if (
@@ -164,10 +161,7 @@ export const withImagePreviewGallery = (Base) =>
         this.isClosing ||
         (motion && this.gestureNavigationBlocked())
       ) {
-        if (request === this.renderRequest) {
-          this.pendingIndex = undefined;
-          if (swipeOffset && !this.pointerGesture) this.clearGesturePreview();
-        }
+        if (request === this.renderRequest) this.pendingIndex = undefined;
         return;
       }
 
@@ -188,11 +182,6 @@ export const withImagePreviewGallery = (Base) =>
 
       if (motion) {
         this.outgoingImage = outgoingImage;
-        if (swipeOffset) {
-          const offset = `${swipeOffset}px`;
-          this.image.style.setProperty("--site-image-dialog-swipe-offset", offset);
-          outgoingImage?.style.setProperty("--site-image-dialog-swipe-offset", offset);
-        }
         const expectedAnimationName = `site-image-dialog-enter-${motion}`;
         let startMotionTimer;
         let motionStarted = false;
@@ -206,7 +195,6 @@ export const withImagePreviewGallery = (Base) =>
           this.image.removeEventListener("animationend", handleAnimationEnd);
           if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
           this.image.classList.remove(`is-entering-${motion}`);
-          this.image.style.removeProperty("--site-image-dialog-swipe-offset");
           this.outgoingImage?.remove();
           this.outgoingImage = undefined;
           this.imageMotionTimer = undefined;
@@ -245,14 +233,8 @@ export const withImagePreviewGallery = (Base) =>
         this.image.addEventListener("animationend", handleAnimationEnd);
         // WebKit can starve requestAnimationFrame while the Safari UI thread
         // is busy. Whichever callback runs first starts the same motion once.
-        if (swipeOffset) {
-          // Start both layers together from the release position, without
-          // painting a centered still of either photo between drag and slide.
-          startMotion();
-        } else {
-          this.imageMotionFrame = requestAnimationFrame(startMotion);
-          startMotionTimer = window.setTimeout(startMotion, 100);
-        }
+        this.imageMotionFrame = requestAnimationFrame(startMotion);
+        startMotionTimer = window.setTimeout(startMotion, 100);
       }
 
       this.preloadAdjacentImages();
@@ -276,20 +258,20 @@ export const withImagePreviewGallery = (Base) =>
       else element.removeAttribute(name);
     }
 
-    previous(swipeOffset = 0) {
-      this.goTo((this.pendingIndex ?? this.currentIndex) - 1, "previous", swipeOffset);
+    previous() {
+      this.goTo((this.pendingIndex ?? this.currentIndex) - 1, "previous");
     }
 
-    next(swipeOffset = 0) {
-      this.goTo((this.pendingIndex ?? this.currentIndex) + 1, "next", swipeOffset);
+    next() {
+      this.goTo((this.pendingIndex ?? this.currentIndex) + 1, "next");
     }
 
-    goTo(index, motion, swipeOffset) {
+    goTo(index, motion) {
       if (this.items.length < 1 || this.gestureNavigationBlocked()) return;
 
       this.hideTooltip();
       this.setControlsVisible(true);
       this.pendingIndex = ((index % this.items.length) + this.items.length) % this.items.length;
-      void this.renderCurrent(motion, this.pendingIndex, swipeOffset);
+      void this.renderCurrent(motion, this.pendingIndex);
     }
   };

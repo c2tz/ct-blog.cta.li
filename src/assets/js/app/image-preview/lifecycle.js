@@ -80,6 +80,7 @@ export const withImagePreviewLifecycle = (Base) =>
     }
 
     cancelImageMotion() {
+      this.cancelTouchGallery();
       if (this.imageMotionFrame) cancelAnimationFrame(this.imageMotionFrame);
       if (this.imageMotionCleanup) this.imageMotionCleanup();
       else if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
