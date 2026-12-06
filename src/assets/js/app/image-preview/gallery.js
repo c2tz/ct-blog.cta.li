@@ -458,7 +458,16 @@ export const withImagePreviewGallery = (Base) =>
       if (!item) return;
       const request = ++this.renderRequest;
 
-      const preparedImage = motion ? await decodeImageSource(item.src) : null;
+      const neighbor = swipe ? this.swipeNeighbor : undefined;
+      const readyNeighbor =
+        neighbor?.src === item.src && neighbor.complete && neighbor.naturalWidth > 0;
+      // The visible neighbor is already loaded. Move it into place instead of
+      // decoding a second image while the released gesture waits on screen.
+      const preparedImage = readyNeighbor
+        ? neighbor
+        : motion
+          ? await decodeImageSource(item.src)
+          : null;
       if (motion && !preparedImage) {
         if (request === this.renderRequest) {
           this.pendingIndex = undefined;
@@ -506,9 +515,18 @@ export const withImagePreviewGallery = (Base) =>
         if (swipe) {
           this.preloadAdjacentImages();
           this.rail.style.setProperty("--image-gallery-duration", `${duration}ms`);
-          this.rail.style.setProperty("--image-gallery-easing", "cubic-bezier(0.17, 0.83, 0.1, 1)");
+          this.rail.style.setProperty("--image-gallery-easing", "cubic-bezier(0.25, 0.38, 0.55, 1)");
           this.rail.style.setProperty("--image-swipe-offset", `${swipeOffset}px`);
           this.rail.style.transform = `translateX(${swipeOffset}px)`;
+          // Keep the incoming photo visible at the exact dragged position
+          // while waiting for the frame that starts the release animation.
+          const entry =
+            motion === "next"
+              ? "calc(100% + var(--image-gallery-gap))"
+              : "calc(-100% - var(--image-gallery-gap))";
+          this.image.style.left = entry;
+          this.image.style.right = "auto";
+          this.image.classList.remove("is-awaiting-motion");
         }
         const expectedAnimationName = `site-image-dialog-slide-${motion}`;
         let startMotionTimer;
@@ -527,6 +545,8 @@ export const withImagePreviewGallery = (Base) =>
           this.rail.removeEventListener("animationend", handleAnimationEnd);
           if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
           this.image.classList.remove("is-awaiting-motion");
+          this.image.style.removeProperty("left");
+          this.image.style.removeProperty("right");
           this.rail.removeAttribute("data-direction");
           this.rail.style.removeProperty("--image-gallery-duration");
           this.rail.style.removeProperty("--image-gallery-easing");
@@ -570,6 +590,8 @@ export const withImagePreviewGallery = (Base) =>
           startMotionTimer = undefined;
           motionStartedAt = performance.now();
           this.rail.dataset.direction = motion;
+          this.image.style.removeProperty("left");
+          this.image.style.removeProperty("right");
           this.rail.style.removeProperty("transform");
           this.image.classList.remove("is-awaiting-motion");
           // Count cleanup from the actual animation start. A delayed WebKit
@@ -603,6 +625,9 @@ export const withImagePreviewGallery = (Base) =>
       image.className = "site-image-dialog-image";
       image.draggable = false;
       image.dataset.imageDialogImage = "";
+      image.removeAttribute("aria-hidden");
+      image.style.removeProperty("left");
+      image.style.removeProperty("transform");
       if (!animate) {
         previous.replaceWith(image);
         return;

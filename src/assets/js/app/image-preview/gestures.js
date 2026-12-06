@@ -19,7 +19,9 @@ import {
 // Skip the release animation only after a sustained run of swipes.
 const SWIPE_BURST_GAP_MS = 250;
 const SWIPE_BURST_RELEASE_MS = 520;
-const MIN_SWIPE_FINISH_MS = 240;
+const GALLERY_TOUCH_GAP_PX = 40;
+const MIN_SWIPE_FINISH_MS = 170;
+const MAX_SWIPE_FINISH_MS = 420;
 
 export const withImagePreviewGestures = (Base) =>
   class extends Base {
@@ -129,7 +131,7 @@ export const withImagePreviewGestures = (Base) =>
       }
       if (event.pointerType === "mouse" && event.cancelable) event.preventDefault();
       if (gesture.axis === "horizontal" && this.items.length > 1) {
-        const travel = gesture.width + (gesture.isTouch ? 40 : 0);
+        const travel = gesture.width + (gesture.isTouch ? GALLERY_TOUCH_GAP_PX : 0);
         const offset = clamp(deltaX + gesture.horizontalOrigin, -travel, travel);
         if (gesture.isTouch) {
           const now = performance.now();
@@ -229,11 +231,14 @@ export const withImagePreviewGestures = (Base) =>
         // back here before swapping was visible even with animations off.
         const move = gesture.lastMove;
         const speed = move && now - move.time < 100 ? move.speed : 0;
+        const remaining = Math.abs(direction * (gesture.width + GALLERY_TOUCH_GAP_PX) - offset);
         const swipe =
           followsSwipe || (offset && Math.sign(offset) === direction)
             ? {
                 offset,
-                duration: Math.round(clamp(800 - 100 * speed, MIN_SWIPE_FINISH_MS, 800)),
+                duration: Math.round(
+                  clamp(remaining / (0.85 + 0.22 * speed), MIN_SWIPE_FINISH_MS, MAX_SWIPE_FINISH_MS),
+                ),
               }
             : undefined;
         if (!swipe) this.clearGesturePreview();

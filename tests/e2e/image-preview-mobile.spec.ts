@@ -21,17 +21,19 @@ for (const motion of ["off", "on"] as const) {
     await expect(image).toHaveCSS("padding-bottom", "0px");
     await expect(stage).toHaveCSS("touch-action", "none");
 
-    await page.evaluate(() => {
-      const decode = HTMLImageElement.prototype.decode;
-      const testWindow = window as Window & { releaseSwipeDecode?: () => void };
-      HTMLImageElement.prototype.decode = async function () {
-        HTMLImageElement.prototype.decode = decode;
-        await new Promise<void>((resolve) => {
-          testWindow.releaseSwipeDecode = resolve;
-        });
-        return decode.call(this);
-      };
-    });
+    if (motion === "off") {
+      await page.evaluate(() => {
+        const decode = HTMLImageElement.prototype.decode;
+        const testWindow = window as Window & { releaseSwipeDecode?: () => void };
+        HTMLImageElement.prototype.decode = async function () {
+          HTMLImageElement.prototype.decode = decode;
+          await new Promise<void>((resolve) => {
+            testWindow.releaseSwipeDecode = resolve;
+          });
+          return decode.call(this);
+        };
+      });
+    }
     const box = (await stage.boundingBox())!;
     const startX = Math.round(box.x + box.width * 0.7);
     const y = Math.round(box.y + box.height * 0.5);
@@ -73,24 +75,34 @@ for (const motion of ["off", "on"] as const) {
       expect(incoming!.x).toBeCloseTo(current!.x + current!.width + 40, 0);
       await expect(status).toHaveText(/^Image 1 sur 2/);
     }
+    // Force the fallback path only when exercising a pending decode.
+    if (motion === "off") {
+      await neighbor.evaluate((element) =>
+        Object.defineProperty(element, "complete", { configurable: true, value: false }),
+      );
+    } else {
+      await neighbor.evaluate((element) => element.setAttribute("data-dragged-neighbor", ""));
+    }
     await page.waitForTimeout(110);
     await touch("up", endX);
     await cdp?.detach();
 
-    await expect.poll(() => page.evaluate(() => "releaseSwipeDecode" in window)).toBe(true);
-    await expect(status).toHaveText(/^Image 1 sur 2/);
-    await expect(image).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
-    await expect(neighbor).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
-    await page.evaluate(() =>
-      (window as Window & { releaseSwipeDecode?: () => void }).releaseSwipeDecode?.(),
-    );
+    if (motion === "off") {
+      await expect.poll(() => page.evaluate(() => "releaseSwipeDecode" in window)).toBe(true);
+      await expect(status).toHaveText(/^Image 1 sur 2/);
+      await expect(image).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
+      await expect(neighbor).toHaveCSS("transform", "matrix(1, 0, 0, 1, -100, 0)");
+      await page.evaluate(() =>
+        (window as Window & { releaseSwipeDecode?: () => void }).releaseSwipeDecode?.(),
+      );
+    }
     await expect(status).toHaveText(/^Image 2 sur 2/);
     await expect(neighbor).toHaveCount(0);
     if (motion === "on") {
       await expect(rail).toHaveAttribute("data-direction", "next");
       await expect(rail).toHaveCSS("--image-swipe-offset", "-100px");
-      await expect(rail).toHaveCSS("animation-duration", "0.8s");
-      await expect(rail).toHaveCSS("animation-timing-function", "cubic-bezier(0.17, 0.83, 0.1, 1)");
+      await expect(image).toHaveAttribute("data-dragged-neighbor");
+      await expect(rail).toHaveCSS("animation-timing-function", "cubic-bezier(0.25, 0.38, 0.55, 1)");
     } else {
       await expect(rail).not.toHaveAttribute("data-direction");
       await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
@@ -215,7 +227,7 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     await flick(0);
     await expect(status).toHaveText(/^Image 2 sur 2/);
     await expect(rail).toHaveAttribute("data-direction", "next");
-    await expect(rail).toHaveCSS("animation-duration", "0.24s");
+    await expect(rail).toHaveCSS("animation-duration", "0.17s");
 
     await flick(200, 220);
     await expect(status).toHaveText(/^Image 1 sur 2/);
