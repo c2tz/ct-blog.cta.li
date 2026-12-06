@@ -9,7 +9,12 @@ export function isImagePreviewCandidate(image) {
   );
 }
 
+export function articleImageViewerEnabled() {
+  return !matchMedia("(hover: none) and (pointer: coarse)").matches;
+}
+
 export function imagePreviewCandidateFromEvent(event) {
+  if (!articleImageViewerEnabled()) return null;
   const image = event.composedPath().find((node) => node instanceof HTMLImageElement);
   return isImagePreviewCandidate(image) && image.closest(".site-prose") ? image : null;
 }

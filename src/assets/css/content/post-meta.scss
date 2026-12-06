@@ -46,9 +46,25 @@ abbr.site-tooltip {
   margin-block-end: 0.25em;
 }
 
+.post-reading-stats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.5rem;
+  margin: 0.5rem 0 0;
+  color: var(--site-muted);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
 @media (max-width: 735px) {
   .post-header {
     text-align: center;
+  }
+
+  .post-reading-stats {
+    justify-content: center;
   }
 
   .post-header h1 {

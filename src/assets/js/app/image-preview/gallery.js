@@ -169,16 +169,7 @@ export const withImagePreviewGallery = (Base) =>
       this.resetView();
       if (!areSiteAnimationsEnabled()) motion = undefined;
       const outgoingImage = motion ? this.createOutgoingImage(motion) : null;
-      this.currentIndex = normalizedIndex;
-      this.pendingIndex = undefined;
-      this.image.src = item.src;
-      this.image.alt = item.alt || item.label;
-      void this.prepareShareFile(item);
-      this.dialog.setAttribute("aria-label", `Aperçu de l’image : ${item.label}`);
-      this.setOptionalNumericAttribute(this.image, "width", item.width);
-      this.setOptionalNumericAttribute(this.image, "height", item.height);
-      this.status.textContent = `Image ${this.currentIndex + 1} sur ${this.items.length} : ${item.label}`;
-      if (this.informationOpen) this.updateInformation();
+      this.selectGalleryItem(item, normalizedIndex);
 
       if (motion) {
         this.outgoingImage = outgoingImage;
@@ -238,6 +229,19 @@ export const withImagePreviewGallery = (Base) =>
       }
 
       this.preloadAdjacentImages();
+    }
+
+    selectGalleryItem(item, index) {
+      this.currentIndex = index;
+      this.pendingIndex = undefined;
+      if (this.image.getAttribute("src") !== item.src) this.image.src = item.src;
+      this.image.alt = item.alt || item.label;
+      void this.prepareShareFile(item);
+      this.dialog.setAttribute("aria-label", `Aperçu de l’image : ${item.label}`);
+      this.setOptionalNumericAttribute(this.image, "width", item.width);
+      this.setOptionalNumericAttribute(this.image, "height", item.height);
+      this.status.textContent = `Image ${this.currentIndex + 1} sur ${this.items.length} : ${item.label}`;
+      if (this.informationOpen) this.updateInformation();
     }
 
     createOutgoingImage(motion) {

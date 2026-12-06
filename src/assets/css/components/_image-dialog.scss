@@ -52,7 +52,7 @@ html.site-image-dialog-fullscreen body {
   cursor: grabbing;
 }
 
-.site-image-dialog-stage[data-browser-zoomed] {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom]) {
   inset: var(--image-viewport-top, 0px) auto auto var(--image-viewport-left, 0px);
   display: block;
   width: var(--image-viewport-width, 100%);
@@ -65,7 +65,7 @@ html.site-image-dialog-fullscreen body {
   transform-origin: top left;
 }
 
-.site-image-dialog-stage[data-browser-zoomed]::-webkit-scrollbar {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom])::-webkit-scrollbar {
   display: none;
 }
 
@@ -94,7 +94,7 @@ html.site-image-dialog-fullscreen body {
   will-change: transform;
 }
 
-.site-image-dialog-stage[data-browser-zoomed] .site-image-dialog-image {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom]) .site-image-dialog-image {
   position: relative;
   inset: auto;
   width: var(--image-viewport-canvas-width, 100%);
@@ -129,6 +129,17 @@ html.site-image-dialog-fullscreen body {
   position: absolute;
   inset: 0;
   z-index: 1;
+  pointer-events: none;
+}
+
+// The incoming image retains the same compositing layer at zero offset when
+// it becomes the active image. Native zoom uses its normal, unlayered canvas.
+.site-image-dialog-stage:not([data-browser-zoomed]) .site-image-dialog-image--touch-layer {
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+}
+
+.site-image-dialog-image--swipe-neighbor {
   pointer-events: none;
 }
 
@@ -377,6 +388,17 @@ html.site-image-dialog-fullscreen body {
     gap: 0.25rem;
     max-width: calc(100vw - 1rem);
     padding-inline: 0.5rem;
+  }
+}
+
+// The landscape browser viewport is already short. Reserve the side insets
+// for the notch, but let the photo use the available vertical room.
+@media (orientation: landscape) and (pointer: coarse) {
+  .site-image-dialog {
+    width: calc(100vw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    width: calc(100dvw - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
+    height: 100vh;
+    height: 100dvh;
   }
 }
 
