@@ -151,6 +151,61 @@ test("moves both touch slides at a fixed gap and cancels a reversed swipe", asyn
   await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
 });
 
+test("keeps the current photo visible when a swipe outruns image decoding", async ({ page }) => {
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      if (
+        this.classList.contains("site-image-dialog-image--swipe-neighbor") &&
+        !document.documentElement.hasAttribute("data-test-allow-swipe-decode")
+      ) {
+        return new Promise<void>(() => {});
+      }
+      return decode.call(this);
+    };
+  });
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  const neighbor = stage.locator(".site-image-dialog-image--swipe-neighbor");
+
+  const lockedToCurrent = await stage.evaluate((element) => {
+    const image = element.querySelector("[data-image-dialog-image]");
+    if (!(image instanceof HTMLImageElement)) return false;
+    const box = element.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const startX = box.left + box.width / 2;
+    const endX = startX - box.width * 1.2;
+    const dispatch = (type: string, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 80,
+          pointerType: "touch",
+          isPrimary: true,
+          clientX,
+          clientY: y,
+        }),
+      );
+
+    dispatch("pointerdown", startX);
+    dispatch("pointermove", endX);
+    const drawn = image.getBoundingClientRect();
+    dispatch("pointerup", endX);
+    return drawn.left <= startX && drawn.right >= startX && image.naturalWidth > 0;
+  });
+
+  expect(lockedToCurrent).toBe(true);
+  await expect(neighbor).toHaveCount(0);
+  await expect(stage).not.toHaveAttribute("data-gallery-swipe-settling");
+  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+
+  await page.locator("html").evaluate((element) => {
+    element.setAttribute("data-test-allow-swipe-decode", "");
+  });
+  await swipe(stage, "left");
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+});
+
 test("continues a second touch from the positions already on screen", async ({ page }) => {
   if ((await page.locator("html").getAttribute("data-motion")) !== "on") {
     await page.locator(".site-motion-trigger").click();

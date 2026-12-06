@@ -847,7 +847,13 @@ test("supports gallery arrows and touch swipe while taps control the toolbar", a
   await expect(toolbar).not.toHaveClass(/is-hidden/);
   await expect(toolbar).not.toHaveAttribute("aria-hidden");
   await expect(toolbar).not.toHaveAttribute("inert");
-  await expect(image).toHaveCSS("transform", "none");
+  await expect
+    .poll(() =>
+      image.evaluate(
+        (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).isIdentity,
+      ),
+    )
+    .toBe(true);
 });
 
 test("keeps rapid gallery navigation ordered while images decode", async ({ page }) => {

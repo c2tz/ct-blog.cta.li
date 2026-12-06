@@ -2,6 +2,8 @@ import { areSiteAnimationsEnabled } from "../site-motion.js";
 import { clamp } from "./support.js";
 
 const TOUCH_GAP_PX = 10;
+const TOUCH_UNREADY_MAX_OFFSET = 24;
+const TOUCH_DECODE_WAIT_MS = 250;
 const TOUCH_DECAY_PER_SECOND = 10;
 const TOUCH_VELOCITY_BLEND_SECONDS = 0.06;
 const TOUCH_MAX_SETTLE_MS = 650;
@@ -51,25 +53,89 @@ export const withTouchGallery = (Base) =>
       const swipe = this.touchGallery;
       const side = -Math.sign(offset);
       if (side && side !== swipe.side) {
-        swipe.neighbor?.remove();
+        const index = (this.currentIndex + side + this.items.length) % this.items.length;
         swipe.side = side;
-        swipe.index = (this.currentIndex + side + this.items.length) % this.items.length;
-        const item = this.items[swipe.index];
-        const neighbor = document.createElement("img");
-        neighbor.className = "site-image-dialog-image site-image-dialog-image--swipe-neighbor";
-        neighbor.classList.add(TOUCH_LAYER_CLASS);
-        neighbor.alt = "";
-        neighbor.setAttribute("aria-hidden", "true");
-        neighbor.decoding = "async";
-        neighbor.draggable = false;
-        this.setOptionalNumericAttribute(neighbor, "width", item.width);
-        this.setOptionalNumericAttribute(neighbor, "height", item.height);
-        neighbor.src = item.src;
-        swipe.neighbor = neighbor;
-        this.stage.insertBefore(neighbor, this.image);
+        if (index !== swipe.index) {
+          swipe.neighbor?.remove();
+          swipe.index = index;
+          const item = this.items[index];
+          const incoming = this.prepareTouchImage(item);
+          this.preparedTouchImages.delete(item.src);
+          swipe.incoming = incoming;
+          swipe.neighbor = incoming.image;
+          if (!incoming.ready) {
+            void incoming.decoded.then((ready) => {
+              if (
+                ready &&
+                this.touchGallery === swipe &&
+                swipe.incoming === incoming &&
+                !swipe.settling
+              ) {
+                this.paintTouchGallery(swipe, swipe.offset);
+              }
+            });
+          }
+        }
       }
 
-      this.paintTouchGallery(swipe, clamp(offset, -swipe.step, swipe.step));
+      // A loaded URL is not necessarily a painted image in WebKit. Don't let the
+      // outgoing photo slide away while the actual element that replaces it decodes.
+      const limit = swipe.incoming && !swipe.incoming.ready ? TOUCH_UNREADY_MAX_OFFSET : swipe.step;
+      this.paintTouchGallery(swipe, clamp(offset, -limit, limit));
+    }
+
+    prepareTouchImage(item) {
+      this.preparedTouchImages ??= new Map();
+      const prepared = this.preparedTouchImages.get(item.src);
+      if (prepared) return prepared;
+
+      const image = document.createElement("img");
+      image.className = "site-image-dialog-image site-image-dialog-image--swipe-neighbor";
+      image.classList.add(TOUCH_LAYER_CLASS);
+      image.alt = "";
+      image.setAttribute("aria-hidden", "true");
+      image.decoding = "async";
+      image.draggable = false;
+      this.setOptionalNumericAttribute(image, "width", item.width);
+      this.setOptionalNumericAttribute(image, "height", item.height);
+      const entry = { image, ready: false, decoded: undefined };
+      const loaded =
+        typeof image.decode === "function"
+          ? undefined
+          : new Promise((resolve) => {
+              image.addEventListener("load", () => resolve(true), { once: true });
+              image.addEventListener("error", () => resolve(false), { once: true });
+            });
+      image.src = item.src;
+      const decoded = loaded ?? image.decode().then(() => true, () => false);
+      entry.decoded = decoded.then((ready) => {
+        entry.ready = ready && image.naturalWidth > 0;
+        if (!entry.ready && this.preparedTouchImages.get(item.src) === entry) {
+          this.preparedTouchImages.delete(item.src);
+        }
+        return entry.ready;
+      });
+      this.preparedTouchImages.set(item.src, entry);
+      return entry;
+    }
+
+    preloadTouchImages(items) {
+      const keep = new Set(items.map((item) => item.src));
+      for (const src of this.preparedTouchImages?.keys() ?? []) {
+        if (!keep.has(src)) this.preparedTouchImages.delete(src);
+      }
+      for (const item of items) this.prepareTouchImage(item);
+    }
+
+    async waitForTouchImage(incoming) {
+      if (incoming.ready) return true;
+      let timer;
+      const timeout = new Promise((resolve) => {
+        timer = window.setTimeout(() => resolve(false), TOUCH_DECODE_WAIT_MS);
+      });
+      const ready = await Promise.race([incoming.decoded, timeout]);
+      window.clearTimeout(timer);
+      return ready;
     }
 
     paintTouchGallery(swipe, offset) {
@@ -78,9 +144,11 @@ export const withTouchGallery = (Base) =>
       // resampling thin lines in a graph during the last pixels of the slide.
       const paintedOffset = Math.round(offset * swipe.pixelRatio) / swipe.pixelRatio;
       this.image.style.transform = `translate3d(${paintedOffset}px, 0, 0)`;
-      if (swipe.neighbor) {
+      if (swipe.incoming?.ready) {
+        const neighbor = swipe.incoming.image;
         const neighborOffset = paintedOffset + swipe.side * swipe.step;
-        swipe.neighbor.style.transform = `translate3d(${neighborOffset}px, 0, 0)`;
+        neighbor.style.transform = `translate3d(${neighborOffset}px, 0, 0)`;
+        if (!neighbor.isConnected) this.stage.insertBefore(neighbor, this.image);
       }
     }
 
@@ -92,17 +160,13 @@ export const withTouchGallery = (Base) =>
       swipe.settling = true;
       this.stage.setAttribute("data-gallery-swipe-settling", "");
 
-      if (advance) {
-        const neighbor = swipe.neighbor;
-        if (neighbor) {
-          try {
-            await neighbor.decode?.();
-          } catch {
-            // A late decode error can follow a successfully loaded image.
-          }
-        }
+      if (advance && swipe.incoming) {
+        const ready = await this.waitForTouchImage(swipe.incoming);
         if (this.touchGallery !== swipe || swipe.settleToken !== settleToken) return;
-        if (neighbor?.complete && neighbor.naturalWidth > 0) swipe.targetIndex = swipe.index;
+        if (ready) {
+          swipe.targetIndex = swipe.index;
+          this.paintTouchGallery(swipe, swipe.offset);
+        }
       }
 
       const target = swipe.targetIndex === undefined ? 0 : -swipe.side * swipe.step;
@@ -126,7 +190,9 @@ export const withTouchGallery = (Base) =>
 
     startTouchCompositorSettle(swipe, from, target, velocity) {
       const layers = [{ element: this.image, offset: 0 }];
-      if (swipe.neighbor) layers.push({ element: swipe.neighbor, offset: swipe.side * swipe.step });
+      if (swipe.neighbor?.isConnected) {
+        layers.push({ element: swipe.neighbor, offset: swipe.side * swipe.step });
+      }
       const timeline = document.timeline;
       const startTime = timeline?.currentTime;
       if (
@@ -203,6 +269,7 @@ export const withTouchGallery = (Base) =>
         swipe.side *= -1;
         swipe.index = outgoingIndex;
         swipe.neighbor = outgoing;
+        swipe.incoming = { image: outgoing, ready: true };
         this.paintTouchGallery(swipe, rebased);
         this.selectGalleryItem(this.items[targetIndex], targetIndex);
         this.preloadAdjacentImages();
@@ -221,6 +288,7 @@ export const withTouchGallery = (Base) =>
 
     clearTouchImageLayer() {
       this.image.classList.remove(TOUCH_LAYER_CLASS);
+      this.preparedTouchImages?.clear();
     }
 
     finishTouchGallery() {
@@ -242,9 +310,12 @@ export const withTouchGallery = (Base) =>
       // Keep the exact image Safari has already painted. Removing it and
       // assigning its URL to a different element can expose a blank frame.
       const previous = this.image;
+      // Commit the final geometry before removing the animations or the old
+      // image. Both elements keep the same stacking order during the handoff.
+      this.paintTouchGallery(swipe, -swipe.side * swipe.step);
       swipe.neighbor = undefined;
-      this.cancelTouchGallery();
       this.promoteTouchImage(neighbor);
+      this.cancelTouchGallery();
       previous.remove();
 
       this.setControlsVisible(true);

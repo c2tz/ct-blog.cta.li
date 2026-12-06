@@ -158,11 +158,15 @@ export const withImagePreviewLifecycle = (Base) =>
     preloadAdjacentImages() {
       if (this.items.length <= 1) return;
 
-      for (const item of [
+      const adjacent = [
         this.items[(this.currentIndex + 1) % this.items.length],
         this.items[(this.currentIndex - 1 + this.items.length) % this.items.length],
-      ]) {
-        if (!item) continue;
+      ].filter(Boolean);
+      if (navigator.maxTouchPoints > 0) {
+        this.preloadTouchImages(adjacent);
+        return;
+      }
+      for (const item of adjacent) {
         const image = new Image();
         image.src = item.src;
       }
