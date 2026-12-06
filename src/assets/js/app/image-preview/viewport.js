@@ -1,5 +1,10 @@
 import { ZOOM_EPSILON, ZOOM_REST_EPSILON, ZOOM_GESTURE_COOLDOWN_MS, clamp } from "./support.js";
 
+// Touch Safari already magnifies and pans the visual viewport. An extra
+// resized, counter-scaled scroll canvas can expose its clipping edges mid-pinch.
+const usesNativePhotoViewport = () =>
+  matchMedia("(pointer: coarse)").matches && CSS.supports("-webkit-touch-callout", "none");
+
 const viewportProperties = ["left", "top", "width", "height", "canvas-width", "canvas-height"];
 
 export const withImagePreviewViewport = (Base) =>
@@ -12,6 +17,7 @@ export const withImagePreviewViewport = (Base) =>
       this.browserZoomed = scale > 1 + threshold;
       this.shell.toggleAttribute("data-browser-zoomed", this.browserZoomed);
       this.stage.toggleAttribute("data-browser-zoomed", this.browserZoomed);
+      this.stage.toggleAttribute("data-native-zoom", usesNativePhotoViewport());
       this.syncToolbarScale();
       this.clampToolbarPosition?.();
     }
@@ -67,6 +73,10 @@ export const withImagePreviewViewport = (Base) =>
     };
 
     syncZoomViewport() {
+      if (this.stage.hasAttribute("data-native-zoom")) {
+        if (this.zoomViewport) this.resetZoomViewport();
+        return;
+      }
       if (!this.isBrowserZoomed()) {
         this.resetZoomViewport();
         return;

@@ -77,14 +77,9 @@ export const withTouchGallery = (Base) =>
           swipe.neighbor = incoming.image;
           if (!incoming.ready) {
             void incoming.decoded.then((ready) => {
-              if (
-                ready &&
-                this.touchGallery === swipe &&
-                swipe.incoming === incoming &&
-                !swipe.settling
-              ) {
-                this.paintTouchGallery(swipe, swipe.offset);
-              }
+              if (!ready || swipe.settling) return;
+              if (this.touchGallery !== swipe || swipe.incoming !== incoming) return;
+              this.paintTouchGallery(swipe, swipe.offset);
             });
           }
         }
@@ -126,7 +121,8 @@ export const withTouchGallery = (Base) =>
 
     preloadTouchImages(items) {
       const keep = new Set(items.map((item) => item.src));
-      for (const src of this.preparedTouchImages?.keys() ?? []) {
+      const preparedSources = this.preparedTouchImages?.keys() ?? [];
+      for (const src of preparedSources) {
         if (!keep.has(src)) this.preparedTouchImages.delete(src);
       }
       for (const item of items) this.prepareTouchImage(item);

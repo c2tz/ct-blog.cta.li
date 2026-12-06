@@ -62,7 +62,7 @@ html.site-image-dialog-fullscreen body {
   cursor: grabbing;
 }
 
-.site-image-dialog-stage[data-browser-zoomed] {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom]) {
   inset: var(--image-viewport-top, 0px) auto auto var(--image-viewport-left, 0px);
   display: block;
   width: var(--image-viewport-width, 100%);
@@ -75,7 +75,7 @@ html.site-image-dialog-fullscreen body {
   transform-origin: top left;
 }
 
-.site-image-dialog-stage[data-browser-zoomed]::-webkit-scrollbar {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom])::-webkit-scrollbar {
   display: none;
 }
 
@@ -104,7 +104,7 @@ html.site-image-dialog-fullscreen body {
   will-change: transform;
 }
 
-.site-image-dialog-stage[data-browser-zoomed] .site-image-dialog-image {
+.site-image-dialog-stage[data-browser-zoomed]:not([data-native-zoom]) .site-image-dialog-image {
   position: relative;
   inset: auto;
   width: var(--image-viewport-canvas-width, 100%);
