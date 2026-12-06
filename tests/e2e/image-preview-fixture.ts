@@ -126,7 +126,7 @@ export async function tap(stage: Locator, pointerId: number) {
   await dispatchTouch(stage, "pointerup", clientX, clientY, pointerId);
 }
 
-export async function swipe(stage: Locator, direction: "left" | "right") {
+export async function swipe(stage: Locator, direction: "left" | "right", reverse = false) {
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -138,7 +138,9 @@ export async function swipe(stage: Locator, direction: "left" | "right") {
 
   await dispatchTouch(stage, "pointerdown", startX, clientY, pointerId);
   await dispatchTouch(stage, "pointermove", (startX + endX) / 2, clientY, pointerId);
-  await dispatchTouch(stage, "pointerup", endX, clientY, pointerId);
+  const releaseX = reverse ? startX + (startX - endX) * 0.5 : endX;
+  if (reverse) await dispatchTouch(stage, "pointermove", releaseX, clientY, pointerId);
+  await dispatchTouch(stage, "pointerup", releaseX, clientY, pointerId);
 }
 
 export async function mouseDrag(page: Page, stage: Locator, deltaX: number, deltaY: number) {

@@ -105,6 +105,11 @@ export const withImagePreviewGestures = (Base) =>
 
       if (event.pointerType === "mouse" && event.cancelable) event.preventDefault();
       if (gesture.axis === "horizontal" && this.items.length > 1) {
+        // Small initial movement can be jitter. Once the swipe is deliberate,
+        // crossing the origin on the way back must not select the other photo.
+        if (!gesture.horizontalDirection && Math.abs(deltaX) > TAP_DISTANCE * 2) {
+          gesture.horizontalDirection = Math.sign(deltaX);
+        }
         this.applyGesturePreview(deltaX, 0);
       } else if (gesture.axis === "vertical") {
         this.applyGesturePreview(0, deltaY);
@@ -112,6 +117,7 @@ export const withImagePreviewGestures = (Base) =>
     };
 
     handlePointerUp = (event) => {
+      if (!this.activePointers.has(event.pointerId)) return;
       const gesture = this.pointerGesture;
       const wasMultiPointer = this.hadMultiPointerGesture || this.activePointers.size > 1;
       const pointer = { x: event.clientX, y: event.clientY };
@@ -152,14 +158,23 @@ export const withImagePreviewGestures = (Base) =>
       const horizontalSwipe =
         axis === "horizontal" &&
         this.items.length > 1 &&
+        (!gesture.horizontalDirection || Math.sign(deltaX) === gesture.horizontalDirection) &&
         elapsed <= SWIPE_DURATION_MS &&
         (Math.abs(deltaX) > SWIPE_DISTANCE ||
           (Math.abs(deltaX) > TAP_DISTANCE * 2 && Math.abs(deltaX) / elapsed > SWIPE_VELOCITY));
 
       if (horizontalSwipe) {
-        this.clearGesturePreview();
-        if (deltaX < 0) this.next();
-        else this.previous();
+        let swipeOffset = 0;
+        if (event.pointerType === "touch") {
+          swipeOffset = deltaX;
+          this.applyGesturePreview(swipeOffset, 0);
+          this.trackpadSwipeDelta = 0;
+          this.trackpadSwipeLockedUntil = performance.now() + TRACKPAD_SWIPE_LOCK_MS;
+        } else {
+          this.clearGesturePreview();
+        }
+        if (deltaX < 0) this.next(swipeOffset);
+        else this.previous(swipeOffset);
         return;
       }
 
@@ -175,6 +190,7 @@ export const withImagePreviewGestures = (Base) =>
       }
 
       if (
+        !gesture.horizontalDirection &&
         elapsed <= TAP_DURATION_MS &&
         Math.abs(deltaX) <= TAP_DISTANCE &&
         Math.abs(deltaY) <= TAP_DISTANCE

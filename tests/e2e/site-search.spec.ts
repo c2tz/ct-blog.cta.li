@@ -148,7 +148,9 @@ test("does not force a scrollbar while the search dialog opens", async ({ page }
     const filler = document.createElement("div");
     filler.style.height = "1600px";
     content.append(filler);
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
     scroller.scrollTop = 100;
     return scroller.scrollTop;
   });

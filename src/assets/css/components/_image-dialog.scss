@@ -142,7 +142,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-enter-next {
   from {
-    transform: translate3d(100%, 0, 0);
+    transform: translate3d(calc(100% + var(--site-image-dialog-swipe-offset, 0px)), 0, 0);
   }
 
   to {
@@ -152,7 +152,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-enter-previous {
   from {
-    transform: translate3d(-100%, 0, 0);
+    transform: translate3d(calc(-100% + var(--site-image-dialog-swipe-offset, 0px)), 0, 0);
   }
 
   to {
@@ -162,7 +162,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-leave-next {
   from {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(var(--site-image-dialog-swipe-offset, 0px), 0, 0);
   }
 
   to {
@@ -172,7 +172,7 @@ html.site-image-dialog-fullscreen body {
 
 @keyframes site-image-dialog-leave-previous {
   from {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(var(--site-image-dialog-swipe-offset, 0px), 0, 0);
   }
 
   to {

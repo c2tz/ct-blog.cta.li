@@ -113,6 +113,25 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 });
 
+test("does not navigate when a touch swipe reverses before release", async ({ page }) => {
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  const image = dialog.locator("[data-image-dialog-image]");
+
+  await swipe(stage, "left");
+  await trackpadSwipe(stage, -100);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+
+  await swipe(stage, "left", true);
+  await expect(image).toHaveClass(/is-gesture-settling/);
+  await expect(image).not.toHaveClass(/is-gesture-settling/);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+
+  await swipe(stage, "right");
+  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+});
+
 test("fades the actual scrim continuously during dismissal, with and without motion", async ({
   page,
 }) => {
