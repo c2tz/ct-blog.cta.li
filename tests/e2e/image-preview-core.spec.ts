@@ -153,6 +153,31 @@ test("shares image eligibility between keyboard preparation, the loader and the 
   await checkExcludedImages();
 });
 
+test("does not show a photo tooltip on touch and still opens the viewer", async ({
+  page,
+  hasTouch,
+}) => {
+  test.skip(!hasTouch, "Requires a touch-enabled browser context.");
+  const image = page.locator(SOURCE_IMAGE_SELECTOR).first();
+  const dialog = page.locator(DIALOG_SELECTOR);
+  const tooltip = page.locator("#site-tooltip");
+  const pointer = { pointerType: "touch", pointerId: 71, isPrimary: true };
+
+  await expect(image).toHaveAttribute("data-tooltip-touch-gestures", "off");
+  await image.dispatchEvent("pointerdown", { ...pointer, clientY: 180 });
+  await image.dispatchEvent("pointermove", { ...pointer, clientY: 100 });
+  // Allow the floating surface time to open if the touch erroneously scheduled it.
+  await page.waitForTimeout(250);
+  await image.dispatchEvent("pointercancel", pointer);
+  await expectPopoverOpen(tooltip, false);
+  await expect(dialog).not.toHaveAttribute("open");
+
+  await image.tap();
+  await expect(dialog).toHaveJSProperty("open", true);
+  await expectPopoverOpen(tooltip, false);
+  await expect(image).not.toHaveAttribute("aria-describedby");
+});
+
 test("opens once from the cold loader without replaying the activation event", async ({ page }) => {
   const image = page.locator(SOURCE_IMAGE_SELECTOR).first();
   const dialog = page.locator(DIALOG_SELECTOR);
@@ -847,7 +872,13 @@ test("supports gallery arrows and touch swipe while taps control the toolbar", a
   await expect(toolbar).not.toHaveClass(/is-hidden/);
   await expect(toolbar).not.toHaveAttribute("aria-hidden");
   await expect(toolbar).not.toHaveAttribute("inert");
-  await expect(image).toHaveCSS("transform", "none");
+  await expect
+    .poll(() =>
+      image.evaluate(
+        (element) => new DOMMatrixReadOnly(getComputedStyle(element).transform).isIdentity,
+      ),
+    )
+    .toBe(true);
 });
 
 test("keeps rapid gallery navigation ordered while images decode", async ({ page }) => {

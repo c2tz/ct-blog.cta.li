@@ -184,6 +184,56 @@ test("pans magnified images with the mouse and restores dismissal after an imper
   await expect(nativeDialog).toBeHidden();
 });
 
+test("uses the available height for a photo in touch landscape", async ({ page, hasTouch }) => {
+  test.skip(!hasTouch, "Requires a touch-enabled browser context.");
+  await page.setViewportSize({ width: 844, height: 390 });
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const image = dialog.locator("[data-image-dialog-image]");
+  const height = await page.evaluate(() => innerHeight);
+
+  await expect(stage).toHaveCSS("height", `${height}px`);
+  await expect(image).toHaveCSS("height", `${height}px`);
+  await expect(image).toHaveCSS("object-fit", "contain");
+});
+
+test("leaves touch Safari photo geometry alone during native pinch zoom", async ({ page }) => {
+  await page.addInitScript(() => {
+    const supports = CSS.supports;
+    CSS.supports = (property: string, value?: string) => {
+      if (property === "-webkit-touch-callout" && value === "none") return true;
+      return value === undefined ? supports(property) : supports(property, value);
+    };
+    const nativeMatchMedia = window.matchMedia;
+    window.matchMedia = (query) => {
+      const result = nativeMatchMedia.call(window, query);
+      if (query === "(pointer: coarse)") {
+        Object.defineProperty(result, "matches", { value: true });
+      }
+      return result;
+    };
+  });
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+
+  await expect(stage).toHaveAttribute("data-native-zoom", "");
+  for (const scale of [2, 1.5, 1.025, 1]) {
+    await page.evaluate((value) => {
+      Object.defineProperty(visualViewport, "scale", { configurable: true, value });
+      visualViewport!.dispatchEvent(new Event("resize"));
+    }, scale);
+    if (scale > 1.05) {
+      await expect(stage).toHaveAttribute("data-browser-zoomed", "");
+    } else {
+      await expect(stage).not.toHaveAttribute("data-browser-zoomed");
+    }
+    await expect(stage).not.toHaveAttribute("style", /--image-viewport-/);
+    await expect(stage).toHaveCSS("transform", "none");
+    await expect(stage).toHaveCSS("touch-action", "auto");
+  }
+});
+
 test("uses image displacement for dismissal opacity regardless of the grab position", async ({
   page,
 }) => {

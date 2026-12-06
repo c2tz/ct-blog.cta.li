@@ -1,6 +1,6 @@
 import { hideSiteTooltip } from "./site-tooltips.js";
 import { fileNameFromURL } from "./url.js";
-import { isImagePreviewCandidate } from "./image-preview-candidates.js";
+import { articleImageViewerEnabled, isImagePreviewCandidate } from "./image-preview-candidates.js";
 
 function setImageDialogLabel(img) {
   const filename = fileNameFromURL(img.currentSrc || img.src);
@@ -8,13 +8,24 @@ function setImageDialogLabel(img) {
   img.setAttribute("aria-label", `Agrandir l’image : ${label}`);
   img.dataset.tooltip = label;
   img.dataset.tooltipAnchor = "cursor";
+  // A touch on a photo starts scrolling or opens the viewer, not a tooltip.
+  img.dataset.tooltipTouchGestures = "off";
+  img.dataset.tooltipSuppressPointerFocus = "";
   img.removeAttribute("title");
 }
 
 export function prepareBlogImageDialogs() {
+  const viewerEnabled = articleImageViewerEnabled();
+
   document.querySelectorAll(".site-prose").forEach((container) => {
     container.querySelectorAll("img").forEach((img) => {
       if (!isImagePreviewCandidate(img)) return;
+      if (!viewerEnabled) {
+        img.removeAttribute("data-image-dialog");
+        img.dataset.tooltipTouchGestures = "off";
+        img.dataset.tooltipSuppressPointerFocus = "";
+        return;
+      }
       if (img.dataset.imageDialogPrepared === "true") {
         setImageDialogLabel(img);
         return;
