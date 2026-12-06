@@ -67,7 +67,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.resetFilmstripInteraction();
       this.cancelThumbnailTransitions();
       this.filmstrip.replaceChildren();
-      this.preloadedGalleryNeighbors?.clear();
+      this.clearPreloadedGalleryNeighbors();
       this.filmstrip.hidden = true;
       this.arrows.hidden = true;
       this.activeThumbnail = undefined;
@@ -173,11 +173,29 @@ export const withImagePreviewLifecycle = (Base) =>
         const image = previous?.get(item.src) ?? new Image();
         if (!image.hasAttribute("src")) {
           image.decoding = "async";
+          if (touchOnly) {
+            image.className = "site-image-dialog-image site-image-dialog-image--swipe-standby";
+            image.alt = "";
+            image.setAttribute("aria-hidden", "true");
+            image.draggable = false;
+            this.rail.append(image);
+          }
           image.src = item.src;
+          // Fetching alone can leave decoding until the first visible frame.
+          // Prepare just the adjacent photos, without delaying dialog opening.
+          if (touchOnly) void image.decode().catch(() => {});
         }
         neighbors.set(item.src, image);
       }
+      for (const [src, image] of previous ?? []) {
+        if (!neighbors.has(src)) image.remove();
+      }
       if (touchOnly) this.preloadedGalleryNeighbors = neighbors;
+    }
+
+    clearPreloadedGalleryNeighbors() {
+      for (const image of this.preloadedGalleryNeighbors?.values() ?? []) image.remove();
+      this.preloadedGalleryNeighbors?.clear();
     }
 
     hideTooltip(detail) {
@@ -195,6 +213,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.informationSizeTimer = undefined;
       this.resetShareFeedback();
       this.resetView();
+      this.clearPreloadedGalleryNeighbors();
       const wasOpen = this.isOpen;
       this.isOpen = false;
       if (this.informationDialog.open) {

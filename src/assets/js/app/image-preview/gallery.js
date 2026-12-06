@@ -496,7 +496,7 @@ export const withImagePreviewGallery = (Base) =>
       }
 
       this.cancelImageMotion();
-      this.resetView();
+      this.resetView(preparedImage);
       if (!animate || !areSiteAnimationsEnabled()) motion = undefined;
       if (!this.image.hasAttribute("src")) motion = undefined;
       if (preparedImage) this.installPreparedImage(preparedImage, Boolean(motion));
@@ -637,7 +637,7 @@ export const withImagePreviewGallery = (Base) =>
       previous.alt = "";
       previous.classList.add("site-image-dialog-image--outgoing");
       image.classList.add("is-awaiting-motion");
-      this.rail.append(image);
+      if (image.parentElement !== this.rail) this.rail.append(image);
       this.outgoingImage = previous;
     }
 

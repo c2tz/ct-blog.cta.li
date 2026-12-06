@@ -60,6 +60,10 @@ for (const motion of ["off", "on"] as const) {
         });
       }
     };
+    const standby = rail.locator(".site-image-dialog-image--swipe-standby");
+    await expect(standby).toHaveCount(1);
+    await expect(standby).toHaveCSS("visibility", "hidden");
+    await standby.evaluate((element) => element.setAttribute("data-before-swipe", ""));
     await touch("down", startX);
     await expect(neighbor).toHaveCount(0);
     for (const offset of [-24, -100]) {
@@ -67,6 +71,7 @@ for (const motion of ["off", "on"] as const) {
       const transform = `matrix(1, 0, 0, 1, ${offset}, 0)`;
       await expect(image).toHaveCSS("transform", transform);
       await expect(neighbor).toHaveCSS("transform", transform);
+      await expect(neighbor).toHaveAttribute("data-before-swipe");
       await expect(neighbor).toHaveJSProperty("complete", true);
       expect(
         await neighbor.evaluate((element) => (element as HTMLImageElement).naturalWidth),

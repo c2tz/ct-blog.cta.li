@@ -409,7 +409,7 @@ export const withImagePreviewGestures = (Base) =>
         neighbor.setAttribute("aria-hidden", "true");
         neighbor.draggable = false;
         if (!neighbor.hasAttribute("src")) neighbor.src = item.src;
-        this.rail.append(neighbor);
+        if (neighbor.parentElement !== this.rail) this.rail.append(neighbor);
         this.swipeNeighbor = neighbor;
       }
       const operator = direction > 0 ? "+" : "-";
@@ -417,10 +417,20 @@ export const withImagePreviewGestures = (Base) =>
       neighbor.style.transform = `translate3d(${offset}px, 0, 0)`;
     }
 
-    clearSwipeNeighbor() {
-      this.swipeNeighbor?.remove();
-      this.swipeNeighbor?.classList.remove("is-gesture-settling");
+    clearSwipeNeighbor(promotedImage) {
+      const neighbor = this.swipeNeighbor;
+      if (!neighbor) return;
       this.swipeNeighbor = undefined;
+      const isPreloaded = this.preloadedGalleryNeighbors?.get(neighbor.src) === neighbor;
+      if (neighbor === promotedImage) {
+        if (isPreloaded) this.preloadedGalleryNeighbors.delete(neighbor.src);
+      } else if (isPreloaded) {
+        neighbor.className = "site-image-dialog-image site-image-dialog-image--swipe-standby";
+        neighbor.style.removeProperty("left");
+        neighbor.style.removeProperty("transform");
+      } else {
+        neighbor.remove();
+      }
     }
 
     applyGesturePreview(x, y, dismissGeometry) {
@@ -492,11 +502,11 @@ export const withImagePreviewGestures = (Base) =>
       }, 200);
     }
 
-    resetView() {
+    resetView(promotedImage) {
       this.photoZoom?.reset();
       if (this.gestureSettleTimer) window.clearTimeout(this.gestureSettleTimer);
       this.gestureSettleTimer = undefined;
-      this.clearSwipeNeighbor();
+      this.clearSwipeNeighbor(promotedImage);
       this.gestureOffsetX = 0;
       this.gestureOffsetY = 0;
       this.resetZoomViewport();
