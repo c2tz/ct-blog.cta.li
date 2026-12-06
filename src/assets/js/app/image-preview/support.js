@@ -92,6 +92,25 @@ export function distanceBetween(first, second) {
   return Math.hypot(second.x - first.x, second.y - first.y);
 }
 
+// The reference iPhone recording loses about 15% of the remaining distance
+// per 60 Hz frame after release. Model that decay, without overshoot.
+export function touchSlideFinish(distance) {
+  const timeConstant = 101;
+  const duration = Math.round(
+    clamp(timeConstant * Math.log(Math.max(1, distance) / 0.8), 210, 580),
+  );
+  const fallback = "cubic-bezier(0.16, 0.82, 0.3, 1)";
+  if (!CSS.supports("animation-timing-function", "linear(0, 1)")) {
+    return { duration, easing: fallback };
+  }
+  const span = 1 - Math.exp(-duration / timeConstant);
+  const steps = 30;
+  const points = Array.from({ length: steps + 1 }, (_, step) =>
+    ((1 - Math.exp((-duration * step) / steps / timeConstant)) / span).toFixed(5),
+  );
+  return { duration, easing: `linear(${points.join(", ")})` };
+}
+
 export function clamp(value, minimum, maximum) {
   return Math.min(maximum, Math.max(minimum, value));
 }

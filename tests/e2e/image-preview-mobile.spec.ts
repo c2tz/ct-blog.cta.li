@@ -72,7 +72,7 @@ for (const motion of ["off", "on"] as const) {
         await neighbor.evaluate((element) => (element as HTMLImageElement).naturalWidth),
       ).toBeGreaterThan(0);
       const [current, incoming] = await Promise.all([image.boundingBox(), neighbor.boundingBox()]);
-      expect(incoming!.x).toBeCloseTo(current!.x + current!.width + 40, 0);
+      expect(incoming!.x).toBeCloseTo(current!.x + current!.width + 36, 0);
       await expect(status).toHaveText(/^Image 1 sur 2/);
     }
     // Force the fallback path only when exercising a pending decode.
@@ -102,7 +102,18 @@ for (const motion of ["off", "on"] as const) {
       await expect(rail).toHaveAttribute("data-direction", "next");
       await expect(rail).toHaveCSS("--image-swipe-offset", "-100px");
       await expect(image).toHaveAttribute("data-dragged-neighbor");
-      await expect(rail).toHaveCSS("animation-timing-function", "cubic-bezier(0.25, 0.38, 0.55, 1)");
+      const finish = await rail.evaluate((element) => {
+        const supportsLinear = CSS.supports("animation-timing-function", "linear(0, 1)");
+        const styles = getComputedStyle(element);
+        return {
+          supportsLinear,
+          easing: styles.animationTimingFunction,
+          duration: Number.parseFloat(styles.animationDuration),
+        };
+      });
+      expect(finish.easing).toMatch(finish.supportsLinear ? /^linear\(/ : /^cubic-bezier\(/);
+      expect(finish.duration).toBeGreaterThanOrEqual(0.21);
+      expect(finish.duration).toBeLessThanOrEqual(0.58);
     } else {
       await expect(rail).not.toHaveAttribute("data-direction");
       await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
@@ -227,7 +238,6 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     await flick(0);
     await expect(status).toHaveText(/^Image 2 sur 2/);
     await expect(rail).toHaveAttribute("data-direction", "next");
-    await expect(rail).toHaveCSS("animation-duration", "0.17s");
 
     await flick(200, 220);
     await expect(status).toHaveText(/^Image 1 sur 2/);

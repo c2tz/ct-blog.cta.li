@@ -515,7 +515,7 @@ export const withImagePreviewGallery = (Base) =>
         if (swipe) {
           this.preloadAdjacentImages();
           this.rail.style.setProperty("--image-gallery-duration", `${duration}ms`);
-          this.rail.style.setProperty("--image-gallery-easing", "cubic-bezier(0.25, 0.38, 0.55, 1)");
+          this.rail.style.setProperty("--image-gallery-easing", swipe.easing ?? "ease-out");
           this.rail.style.setProperty("--image-swipe-offset", `${swipeOffset}px`);
           this.rail.style.transform = `translateX(${swipeOffset}px)`;
           // Keep the incoming photo visible at the exact dragged position

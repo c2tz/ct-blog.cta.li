@@ -14,14 +14,13 @@ import {
   ZOOM_GESTURE_COOLDOWN_MS,
   distanceBetween,
   clamp,
+  touchSlideFinish,
 } from "./support.js";
 
 // Skip the release animation only after a sustained run of swipes.
 const SWIPE_BURST_GAP_MS = 250;
 const SWIPE_BURST_RELEASE_MS = 520;
-const GALLERY_TOUCH_GAP_PX = 40;
-const MIN_SWIPE_FINISH_MS = 170;
-const MAX_SWIPE_FINISH_MS = 420;
+const GALLERY_TOUCH_GAP_PX = 36;
 
 export const withImagePreviewGestures = (Base) =>
   class extends Base {
@@ -133,18 +132,7 @@ export const withImagePreviewGestures = (Base) =>
       if (gesture.axis === "horizontal" && this.items.length > 1) {
         const travel = gesture.width + (gesture.isTouch ? GALLERY_TOUCH_GAP_PX : 0);
         const offset = clamp(deltaX + gesture.horizontalOrigin, -travel, travel);
-        if (gesture.isTouch) {
-          const now = performance.now();
-          const previous = gesture.lastMove;
-          gesture.lastMove = {
-            offset,
-            time: now,
-            speed: previous
-              ? Math.abs(offset - previous.offset) / Math.max(1, now - previous.time)
-              : Math.abs(deltaX) / Math.max(1, now - gesture.time),
-          };
-          this.showSwipeNeighbor(offset);
-        }
+        if (gesture.isTouch) this.showSwipeNeighbor(offset);
         this.applyGesturePreview(offset, 0);
       } else if (gesture.axis === "vertical") {
         gesture.dismissGeometry ??= this.getDismissGeometry();
@@ -229,17 +217,10 @@ export const withImagePreviewGestures = (Base) =>
 
         // Keep the dragged frame until the replacement is decoded. Snapping
         // back here before swapping was visible even with animations off.
-        const move = gesture.lastMove;
-        const speed = move && now - move.time < 100 ? move.speed : 0;
         const remaining = Math.abs(direction * (gesture.width + GALLERY_TOUCH_GAP_PX) - offset);
         const swipe =
           followsSwipe || (offset && Math.sign(offset) === direction)
-            ? {
-                offset,
-                duration: Math.round(
-                  clamp(remaining / (0.85 + 0.22 * speed), MIN_SWIPE_FINISH_MS, MAX_SWIPE_FINISH_MS),
-                ),
-              }
+            ? { offset, ...touchSlideFinish(remaining) }
             : undefined;
         if (!swipe) this.clearGesturePreview();
         if (deltaX < 0) this.next(animate, swipe);

@@ -586,6 +586,10 @@ html.site-image-dialog-fullscreen body {
 }
 
 @media (hover: none) and (pointer: coarse) {
+  .site-image-dialog-stage {
+    --image-gallery-gap: 36px;
+  }
+
   .site-image-dialog-arrows,
   .site-image-dialog-filmstrip,
   .site-image-dialog-zoom {
