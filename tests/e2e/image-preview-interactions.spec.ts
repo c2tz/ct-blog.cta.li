@@ -164,10 +164,20 @@ test("keeps the current photo visible when a swipe outruns image decoding", asyn
       return decode.call(this);
     };
   });
+  // The fixture has already navigated; install the decode override before opening.
+  await page.reload({ waitUntil: "domcontentloaded" });
   const { dialog } = await openLightbox(page);
   const stage = dialog.locator("[data-image-dialog-stage]");
   const status = dialog.locator("[data-image-status]");
   const neighbor = stage.locator(".site-image-dialog-image--swipe-neighbor");
+
+  await expect
+    .poll(() =>
+      dialog
+        .locator("[data-image-dialog-image]")
+        .evaluate((element) => (element as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
 
   const lockedToCurrent = await stage.evaluate((element) => {
     const image = element.querySelector("[data-image-dialog-image]");
