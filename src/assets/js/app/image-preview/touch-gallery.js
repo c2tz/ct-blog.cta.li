@@ -35,6 +35,18 @@ function swipeFrames(from, target, velocity) {
   }
 }
 
+function decodeTouchImage(image, src) {
+  if (typeof image.decode === "function") {
+    image.src = src;
+    return image.decode().then(() => true, () => false);
+  }
+  return new Promise((resolve) => {
+    image.addEventListener("load", () => resolve(true), { once: true });
+    image.addEventListener("error", () => resolve(false), { once: true });
+    image.src = src;
+  });
+}
+
 export const withTouchGallery = (Base) =>
   class extends Base {
     updateTouchGallery(offset) {
@@ -80,7 +92,8 @@ export const withTouchGallery = (Base) =>
 
       // A loaded URL is not necessarily a painted image in WebKit. Don't let the
       // outgoing photo slide away while the actual element that replaces it decodes.
-      const limit = swipe.incoming && !swipe.incoming.ready ? TOUCH_UNREADY_MAX_OFFSET : swipe.step;
+      const waitingForDecode = swipe.incoming && !swipe.incoming.ready;
+      const limit = waitingForDecode ? TOUCH_UNREADY_MAX_OFFSET : swipe.step;
       this.paintTouchGallery(swipe, clamp(offset, -limit, limit));
     }
 
@@ -99,15 +112,7 @@ export const withTouchGallery = (Base) =>
       this.setOptionalNumericAttribute(image, "width", item.width);
       this.setOptionalNumericAttribute(image, "height", item.height);
       const entry = { image, ready: false, decoded: undefined };
-      const loaded =
-        typeof image.decode === "function"
-          ? undefined
-          : new Promise((resolve) => {
-              image.addEventListener("load", () => resolve(true), { once: true });
-              image.addEventListener("error", () => resolve(false), { once: true });
-            });
-      image.src = item.src;
-      const decoded = loaded ?? image.decode().then(() => true, () => false);
+      const decoded = decodeTouchImage(image, item.src);
       entry.decoded = decoded.then((ready) => {
         entry.ready = ready && image.naturalWidth > 0;
         if (!entry.ready && this.preparedTouchImages.get(item.src) === entry) {

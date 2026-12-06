@@ -8,6 +8,9 @@ function setImageDialogLabel(img) {
   img.setAttribute("aria-label", `Agrandir l’image : ${label}`);
   img.dataset.tooltip = label;
   img.dataset.tooltipAnchor = "cursor";
+  // A touch on a photo starts scrolling or opens the viewer, not a tooltip.
+  img.dataset.tooltipTouchGestures = "off";
+  img.dataset.tooltipSuppressPointerFocus = "";
   img.removeAttribute("title");
 }
 
