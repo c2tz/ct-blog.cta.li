@@ -552,7 +552,12 @@ export const withImagePreviewGallery = (Base) =>
           this.rail.style.removeProperty("--image-gallery-easing");
           this.rail.style.removeProperty("--image-swipe-offset");
           this.rail.style.removeProperty("transform");
-          this.outgoingImage?.remove();
+          const outgoing = this.outgoingImage;
+          if (outgoing && this.preloadedGalleryNeighbors?.get(outgoing.src) === outgoing) {
+            outgoing.className = "site-image-dialog-image site-image-dialog-image--swipe-standby";
+          } else {
+            outgoing?.remove();
+          }
           this.outgoingImage = undefined;
           this.imageMotionTimer = undefined;
           this.imageMotionCleanup = undefined;

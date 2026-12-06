@@ -170,7 +170,11 @@ export const withImagePreviewLifecycle = (Base) =>
         this.items[(this.currentIndex - 1 + this.items.length) % this.items.length],
       ]) {
         if (!item || neighbors.has(item.src)) continue;
-        const image = previous?.get(item.src) ?? new Image();
+        // A quick reversal should keep the exact image already painted on the rail.
+        const outgoing = this.outgoingImage;
+        const image =
+          (touchOnly && outgoing?.src === item.src ? outgoing : previous?.get(item.src)) ??
+          new Image();
         if (!image.hasAttribute("src")) {
           image.decoding = "async";
           if (touchOnly) {
@@ -188,7 +192,7 @@ export const withImagePreviewLifecycle = (Base) =>
         neighbors.set(item.src, image);
       }
       for (const [src, image] of previous ?? []) {
-        if (!neighbors.has(src)) image.remove();
+        if (neighbors.get(src) !== image && image !== this.outgoingImage) image.remove();
       }
       if (touchOnly) this.preloadedGalleryNeighbors = neighbors;
     }

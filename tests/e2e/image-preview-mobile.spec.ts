@@ -171,7 +171,24 @@ test("holds the rail when a finger returns and still animates a separate quick s
   await pointer("up", -70, 42);
   await expect(rail).toHaveCSS("animation-play-state", "running");
 
+  // Start the reversal at a fixed point in the first slide. Its outgoing
+  // image is already visible at the left edge, so it must not be replaced.
+  await rail.evaluate((element) => {
+    const animation = element.getAnimations()[0];
+    animation.pause();
+    animation.currentTime = 100;
+    element
+      .querySelector(".site-image-dialog-image--outgoing")
+      ?.setAttribute("data-before-reversal", "");
+  });
+  const outgoing = rail.locator("[data-before-reversal]");
+  const before = (await outgoing.boundingBox())!.x;
   await pointer("down", -100, 43);
+  await pointer("move", -80, 43);
+  await expect(rail.locator(".site-image-dialog-image--swipe-neighbor")).toHaveAttribute(
+    "data-before-reversal",
+  );
+  expect((await outgoing.boundingBox())!.x).toBeCloseTo(before + 20, 0);
   await pointer("move", 100, 43);
   await pointer("up", 100, 43);
   await expect(status).toHaveText(/^Image 1 sur 2/);
