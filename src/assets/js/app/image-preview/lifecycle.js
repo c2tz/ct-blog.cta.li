@@ -61,6 +61,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.trackpadSwipeDelta = 0;
       this.nativeGestureActive = false;
       this.zoomGestureCooldownUntil = 0;
+      this.clearTouchImageLayer();
       this.resetView();
       this.resetToolbarPosition();
       this.status.textContent = "";
@@ -80,6 +81,7 @@ export const withImagePreviewLifecycle = (Base) =>
     }
 
     cancelImageMotion() {
+      this.cancelTouchGallery();
       if (this.imageMotionFrame) cancelAnimationFrame(this.imageMotionFrame);
       if (this.imageMotionCleanup) this.imageMotionCleanup();
       else if (this.imageMotionTimer) window.clearTimeout(this.imageMotionTimer);
@@ -156,11 +158,15 @@ export const withImagePreviewLifecycle = (Base) =>
     preloadAdjacentImages() {
       if (this.items.length <= 1) return;
 
-      for (const item of [
+      const adjacent = [
         this.items[(this.currentIndex + 1) % this.items.length],
         this.items[(this.currentIndex - 1 + this.items.length) % this.items.length],
-      ]) {
-        if (!item) continue;
+      ].filter(Boolean);
+      if (navigator.maxTouchPoints > 0) {
+        this.preloadTouchImages(adjacent);
+        return;
+      }
+      for (const item of adjacent) {
         const image = new Image();
         image.src = item.src;
       }
@@ -178,6 +184,7 @@ export const withImagePreviewLifecycle = (Base) =>
       if (this.informationSizeTimer) window.clearTimeout(this.informationSizeTimer);
       this.informationSizeTimer = undefined;
       this.resetShareFeedback();
+      this.clearTouchImageLayer();
       this.resetView();
       const wasOpen = this.isOpen;
       this.isOpen = false;

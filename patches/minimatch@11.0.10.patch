@@ -1,7 +1,8 @@
 diff --git a/dist/commonjs/index.js b/dist/commonjs/index.js
+index 8e1a2b9..e440a49 100644
 --- a/dist/commonjs/index.js
 +++ b/dist/commonjs/index.js
-@@ -1850,4 +1850,6 @@
+@@ -1879,4 +1879,6 @@ Object.defineProperty(exports, "unescape", { enumerable: true, get: function ()
  exports.minimatch.Minimatch = Minimatch;
  exports.minimatch.escape = escape_js_1.escape;
  exports.minimatch.unescape = unescape_js_1.unescape;
@@ -9,24 +10,26 @@ diff --git a/dist/commonjs/index.js b/dist/commonjs/index.js
 +module.exports = Object.assign(exports.minimatch, exports);
  //# sourceMappingURL=index.js.map
 \ No newline at end of file
+diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
+index 4a48567..dc1564d 100644
+--- a/dist/esm/index.d.ts
++++ b/dist/esm/index.d.ts
+@@ -185,4 +185,5 @@ export declare class Minimatch {
+ export { escape } from './escape.js';
+ export { unescape } from './unescape.js';
+ export type { Form };
++export default minimatch;
+ //# sourceMappingURL=index.d.ts.map
+\ No newline at end of file
 diff --git a/dist/esm/index.js b/dist/esm/index.js
+index f764d44..8374231 100644
 --- a/dist/esm/index.js
 +++ b/dist/esm/index.js
-@@ -1839,4 +1839,6 @@
+@@ -1868,4 +1868,6 @@ export { unescape } from './unescape.js';
  minimatch.Minimatch = Minimatch;
  minimatch.escape = escape;
  minimatch.unescape = unescape;
 +// Legacy ESLint consumers import the callable matcher as the default export.
 +export default minimatch;
  //# sourceMappingURL=index.js.map
-\ No newline at end of file
-diff --git a/dist/esm/index.d.ts b/dist/esm/index.d.ts
---- a/dist/esm/index.d.ts
-+++ b/dist/esm/index.d.ts
-@@ -185,4 +185,5 @@
- export { escape } from './escape.js';
- export { unescape } from './unescape.js';
- export type { Form };
-+export default minimatch;
- //# sourceMappingURL=index.d.ts.map
 \ No newline at end of file

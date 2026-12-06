@@ -126,7 +126,12 @@ export async function tap(stage: Locator, pointerId: number) {
   await dispatchTouch(stage, "pointerup", clientX, clientY, pointerId);
 }
 
-export async function swipe(stage: Locator, direction: "left" | "right") {
+export async function swipe(
+  stage: Locator,
+  direction: "left" | "right",
+  reverse = false,
+  onMove?: () => Promise<void>,
+) {
   const box = await stage.boundingBox();
   expect(box).not.toBeNull();
   if (!box) return;
@@ -138,7 +143,10 @@ export async function swipe(stage: Locator, direction: "left" | "right") {
 
   await dispatchTouch(stage, "pointerdown", startX, clientY, pointerId);
   await dispatchTouch(stage, "pointermove", (startX + endX) / 2, clientY, pointerId);
-  await dispatchTouch(stage, "pointerup", endX, clientY, pointerId);
+  if (onMove) await onMove();
+  const releaseX = reverse ? startX + (startX - endX) * 0.5 : endX;
+  if (reverse) await dispatchTouch(stage, "pointermove", releaseX, clientY, pointerId);
+  await dispatchTouch(stage, "pointerup", releaseX, clientY, pointerId);
 }
 
 export async function mouseDrag(page: Page, stage: Locator, deltaX: number, deltaY: number) {
@@ -232,6 +240,18 @@ export const test = base.extend<{ browserPage: Page }>({
     const runtimeMessages: string[] = [];
     await observePageRuntime(page, runtimeMessages);
     await seedLocalPreferences(page);
+    // Exercise the desktop viewer even in touch-capable test profiles, without
+    // changing the media queries used by its layout and gesture code.
+    await page.addInitScript(() => {
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const result = match(query);
+        if (query === "(hover: none) and (pointer: coarse)") {
+          Object.defineProperty(result, "matches", { value: false });
+        }
+        return result;
+      };
+    });
     await page.goto("/posts/mdx-smoke-test", { waitUntil: "domcontentloaded" });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.dataset.appReady))

@@ -16,6 +16,10 @@ const ALT =
   "Un lac alpin reflète les montagnes éclairées à l’aube, avec des pierres et des herbes au premier plan.";
 
 test.beforeEach(async ({ page }) => {
+  const touchFirst = await page.evaluate(
+    () => matchMedia("(hover: none) and (pointer: coarse)").matches,
+  );
+  test.skip(touchFirst, "The generated-image viewer runs on desktop only.");
   await gotoRoute(page, ARTICLE);
   await waitForAppReady(page);
   await expect(page.locator(SOURCE_IMAGE_SELECTOR)).toHaveCount(1);
