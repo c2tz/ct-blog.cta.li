@@ -178,31 +178,6 @@ test("does not show a photo tooltip on touch and still opens the viewer", async 
   await expect(image).not.toHaveAttribute("aria-describedby");
 });
 
-test("opens the original image document in the opt-in mobile preview", async ({
-  page,
-  hasTouch,
-}) => {
-  test.skip(!hasTouch, "Requires a touch-enabled browser context.");
-  await page.goto("/posts/mdx-smoke-test?photo=separee");
-  await waitForAppReady(page);
-
-  const link = page.locator("[data-separate-photo]").first();
-  const image = link.locator("img");
-  await expect(link).toHaveAccessibleName(/Ouvrir l’image seule/);
-  await expect(image).not.toHaveAttribute("role");
-  const source = await image.evaluate(async (element) => {
-    const photo = element as HTMLImageElement;
-    await photo.decode();
-    return photo.currentSrc || photo.src;
-  });
-  await expect(link).toHaveAttribute("href", source);
-  const openedImage = page.waitForURL(source);
-  await image.tap();
-  await openedImage;
-  await page.goBack();
-  await expect(page).toHaveURL(/\/posts\/mdx-smoke-test\?photo=separee$/);
-});
-
 test("opens once from the cold loader without replaying the activation event", async ({ page }) => {
   const image = page.locator(SOURCE_IMAGE_SELECTOR).first();
   const dialog = page.locator(DIALOG_SELECTOR);

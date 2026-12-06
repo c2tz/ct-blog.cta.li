@@ -1,6 +1,6 @@
 import { hideSiteTooltip } from "./site-tooltips.js";
 import { fileNameFromURL } from "./url.js";
-import { isImagePreviewCandidate } from "./image-preview-candidates.js";
+import { articleImageViewerEnabled, isImagePreviewCandidate } from "./image-preview-candidates.js";
 
 function setImageDialogLabel(img) {
   const filename = fileNameFromURL(img.currentSrc || img.src);
@@ -14,38 +14,18 @@ function setImageDialogLabel(img) {
   img.removeAttribute("title");
 }
 
-function linkPhotoToItsOwnPage(img) {
-  const url = new URL(img.currentSrc || img.src, document.baseURI);
-  if (url.protocol !== "https:" && url.protocol !== "http:") return false;
-
-  const label = img.alt.trim() || img.title.trim() || fileNameFromURL(url.href);
-  const link = document.createElement("a");
-  link.href = url.href;
-  link.dataset.separatePhoto = "";
-  link.dataset.astroReload = "";
-  link.setAttribute("aria-label", `Ouvrir l’image seule : ${label}`);
-  // Keep responsive picture sources together and leave browser Back in charge.
-  const picture = img.closest("picture") ?? img;
-  picture.before(link);
-  link.append(picture);
-  img.removeAttribute("data-image-dialog");
-  img.removeAttribute("title");
-  img.addEventListener("load", () => {
-    const loaded = new URL(img.currentSrc || img.src, document.baseURI);
-    if (loaded.protocol === "https:" || loaded.protocol === "http:") link.href = loaded.href;
-  });
-  return true;
-}
-
 export function prepareBlogImageDialogs() {
-  const separatePhotoPage =
-    matchMedia("(pointer: coarse)").matches &&
-    new URLSearchParams(location.search).get("photo") === "separee";
+  const viewerEnabled = articleImageViewerEnabled();
 
   document.querySelectorAll(".site-prose").forEach((container) => {
     container.querySelectorAll("img").forEach((img) => {
       if (!isImagePreviewCandidate(img)) return;
-      if (separatePhotoPage && linkPhotoToItsOwnPage(img)) return;
+      if (!viewerEnabled) {
+        img.removeAttribute("data-image-dialog");
+        img.dataset.tooltipTouchGestures = "off";
+        img.dataset.tooltipSuppressPointerFocus = "";
+        return;
+      }
       if (img.dataset.imageDialogPrepared === "true") {
         setImageDialogLabel(img);
         return;

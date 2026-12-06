@@ -240,6 +240,18 @@ export const test = base.extend<{ browserPage: Page }>({
     const runtimeMessages: string[] = [];
     await observePageRuntime(page, runtimeMessages);
     await seedLocalPreferences(page);
+    // Exercise the desktop viewer even in touch-capable test profiles, without
+    // changing the media queries used by its layout and gesture code.
+    await page.addInitScript(() => {
+      const match = window.matchMedia.bind(window);
+      window.matchMedia = (query) => {
+        const result = match(query);
+        if (query === "(hover: none) and (pointer: coarse)") {
+          Object.defineProperty(result, "matches", { value: false });
+        }
+        return result;
+      };
+    });
     await page.goto("/posts/mdx-smoke-test", { waitUntil: "domcontentloaded" });
     await expect
       .poll(() => page.evaluate(() => document.documentElement.dataset.appReady))
