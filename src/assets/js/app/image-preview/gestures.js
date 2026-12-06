@@ -17,10 +17,8 @@ import {
 } from "./support.js";
 
 // Skip the release animation only after a sustained run of swipes.
-const SWIPE_BURST_GAP_MS = 180;
-const SWIPE_BURST_RELEASE_MS = 380;
-const SWIPE_SKIP_GAP_MS = 140;
-const SWIPE_SKIP_RELEASE_MS = 300;
+const SWIPE_BURST_GAP_MS = 250;
+const SWIPE_BURST_RELEASE_MS = 520;
 const MIN_SWIPE_FINISH_MS = 240;
 
 export const withImagePreviewGestures = (Base) =>
@@ -212,22 +210,17 @@ export const withImagePreviewGestures = (Base) =>
         const offset = gesture.isTouch ? this.gestureOffsetX : 0;
         const direction = Math.sign(deltaX);
         let animate = true;
-        let continuesBurst = false;
+        let followsSwipe = false;
         if (gesture.isTouch) {
           const previous = this.touchSwipeBurst;
-          continuesBurst =
+          followsSwipe =
             previous?.direction === direction &&
-            gesture.time - previous.releasedAt <= SWIPE_BURST_GAP_MS &&
-            now - previous.releasedAt <= SWIPE_BURST_RELEASE_MS;
-          animate = !(
-            continuesBurst &&
-            gesture.time - previous.releasedAt <= SWIPE_SKIP_GAP_MS &&
-            now - previous.releasedAt <= SWIPE_SKIP_RELEASE_MS
-          );
+            gesture.time - previous.releasedAt <= SWIPE_BURST_GAP_MS;
+          animate = !followsSwipe || now - previous.releasedAt > SWIPE_BURST_RELEASE_MS;
           this.touchSwipeBurst = { direction, releasedAt: now };
         }
         // A follow-up in the same direction can commit from its rebased offset.
-        if (!continuesBurst && gesture.horizontalOrigin && Math.sign(offset) !== direction) {
+        if (!followsSwipe && gesture.horizontalOrigin && Math.sign(offset) !== direction) {
           this.settleGesturePreview();
           return;
         }
@@ -237,7 +230,7 @@ export const withImagePreviewGestures = (Base) =>
         const move = gesture.lastMove;
         const speed = move && now - move.time < 100 ? move.speed : 0;
         const swipe =
-          continuesBurst || (offset && Math.sign(offset) === direction)
+          followsSwipe || (offset && Math.sign(offset) === direction)
             ? {
                 offset,
                 duration: Math.round(clamp(800 - 100 * speed, MIN_SWIPE_FINISH_MS, 800)),

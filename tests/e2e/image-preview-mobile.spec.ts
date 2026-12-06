@@ -167,7 +167,7 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     const rect = element.getBoundingClientRect();
     const clock = { now: performance.now() };
     const fixtures = window as Window & {
-      galleryFlick?: (gap: number) => void;
+      galleryFlick?: (gap: number, duration: number) => void;
       restoreGalleryClock?: () => void;
     };
     const descriptor = Object.getOwnPropertyDescriptor(performance, "now");
@@ -179,7 +179,7 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
       if (descriptor) Object.defineProperty(performance, "now", descriptor);
       else Reflect.deleteProperty(performance, "now");
     };
-    fixtures.galleryFlick = (gap) => {
+    fixtures.galleryFlick = (gap, duration) => {
       clock.now += gap;
       const send = (type: string, fraction: number) =>
         element.dispatchEvent(
@@ -195,18 +195,21 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
           }),
         );
       send("down", 0.96);
-      clock.now += 16;
+      clock.now += duration;
       send("move", 0.04);
       clock.now += 1;
       send("up", 0.04);
     };
   });
 
-  const flick = (gap: number) =>
+  const flick = (gap: number, duration = 16) =>
     page.evaluate(
-      (delay) =>
-        (window as Window & { galleryFlick?: (gap: number) => void }).galleryFlick?.(delay),
-      gap,
+      ({ gap, duration }) =>
+        (window as Window & { galleryFlick?: (gap: number, duration: number) => void }).galleryFlick?.(
+          gap,
+          duration,
+        ),
+      { gap, duration },
     );
   try {
     await flick(0);
@@ -214,11 +217,19 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     await expect(rail).toHaveAttribute("data-direction", "next");
     await expect(rail).toHaveCSS("animation-duration", "0.24s");
 
-    await flick(175);
+    await flick(200, 220);
+    await expect(status).toHaveText(/^Image 1 sur 2/);
+    await expect(rail).not.toHaveAttribute("data-direction");
+
+    await flick(285);
+    await expect(status).toHaveText(/^Image 2 sur 2/);
+    await expect(rail).toHaveAttribute("data-direction", "next");
+
+    await flick(85, 460);
     await expect(status).toHaveText(/^Image 1 sur 2/);
     await expect(rail).toHaveAttribute("data-direction", "next");
 
-    await flick(85);
+    await flick(85, 150);
     await expect(status).toHaveText(/^Image 2 sur 2/);
     await expect(rail).not.toHaveAttribute("data-direction");
     await expect(rail.locator(".site-image-dialog-image--outgoing")).toHaveCount(0);
