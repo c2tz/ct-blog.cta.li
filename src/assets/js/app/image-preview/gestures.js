@@ -19,7 +19,8 @@ import {
 // Skip the release animation only after a sustained run of swipes.
 const SWIPE_BURST_GAP_MS = 180;
 const SWIPE_BURST_RELEASE_MS = 380;
-const SWIPE_BURST_COUNT = 3;
+const SWIPE_SKIP_GAP_MS = 140;
+const SWIPE_SKIP_RELEASE_MS = 300;
 const MIN_SWIPE_FINISH_MS = 240;
 
 export const withImagePreviewGestures = (Base) =>
@@ -218,9 +219,12 @@ export const withImagePreviewGestures = (Base) =>
             previous?.direction === direction &&
             gesture.time - previous.releasedAt <= SWIPE_BURST_GAP_MS &&
             now - previous.releasedAt <= SWIPE_BURST_RELEASE_MS;
-          const count = continuesBurst ? previous.count + 1 : 1;
-          this.touchSwipeBurst = { direction, count, releasedAt: now };
-          animate = count < SWIPE_BURST_COUNT;
+          animate = !(
+            continuesBurst &&
+            gesture.time - previous.releasedAt <= SWIPE_SKIP_GAP_MS &&
+            now - previous.releasedAt <= SWIPE_SKIP_RELEASE_MS
+          );
+          this.touchSwipeBurst = { direction, releasedAt: now };
         }
         // A follow-up in the same direction can commit from its rebased offset.
         if (!continuesBurst && gesture.horizontalOrigin && Math.sign(offset) !== direction) {

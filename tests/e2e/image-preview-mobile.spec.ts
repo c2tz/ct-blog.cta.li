@@ -214,7 +214,7 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     await expect(rail).toHaveAttribute("data-direction", "next");
     await expect(rail).toHaveCSS("animation-duration", "0.24s");
 
-    await flick(85);
+    await flick(175);
     await expect(status).toHaveText(/^Image 1 sur 2/);
     await expect(rail).toHaveAttribute("data-direction", "next");
 
@@ -226,6 +226,10 @@ test("keeps isolated flicks animated and skips only a sustained swipe burst", as
     await flick(650);
     await expect(status).toHaveText(/^Image 1 sur 2/);
     await expect(rail).toHaveAttribute("data-direction", "next");
+
+    await flick(85);
+    await expect(status).toHaveText(/^Image 2 sur 2/);
+    await expect(rail).not.toHaveAttribute("data-direction");
   } finally {
     await page.evaluate(() =>
       (window as Window & { restoreGalleryClock?: () => void }).restoreGalleryClock?.(),
