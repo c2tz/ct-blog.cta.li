@@ -113,6 +113,165 @@ test("keeps gallery gestures at 100% and leaves browser-zoomed pan to the browse
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
 });
 
+test("moves both touch slides at a fixed gap and cancels a reversed swipe", async ({ page }) => {
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  const image = dialog.locator("[data-image-dialog-image]");
+  const neighbor = stage.locator(".site-image-dialog-image--swipe-neighbor");
+
+  await swipe(stage, "left", false, async () => {
+    await expect(neighbor).toBeVisible();
+    await expect(neighbor).toHaveAttribute("aria-hidden", "true");
+    await neighbor.evaluate((element) => element.setAttribute("data-test-swipe-layer", "incoming"));
+    const gap = await stage.evaluate((element) => {
+      const current = element.querySelector("[data-image-dialog-image]");
+      const next = element.querySelector(".site-image-dialog-image--swipe-neighbor");
+      if (!(current instanceof HTMLElement) || !(next instanceof HTMLElement)) return -1;
+      const currentOffset = new DOMMatrixReadOnly(getComputedStyle(current).transform).m41;
+      const nextOffset = new DOMMatrixReadOnly(getComputedStyle(next).transform).m41;
+      return nextOffset - currentOffset - element.clientWidth;
+    });
+    expect(gap).toBeCloseTo(10, 0);
+    await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+  });
+  await trackpadSwipe(stage, -100);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+  await expect(neighbor).toHaveCount(0);
+  await expect(image).toHaveAttribute("data-test-swipe-layer", "incoming");
+  await expect(image).toHaveClass(/site-image-dialog-image--touch-layer/);
+  await expect(image).not.toHaveAttribute("aria-hidden");
+
+  await swipe(stage, "left", true);
+  await expect(neighbor).toHaveCount(0);
+  await expect(image).not.toHaveAttribute("style", /translate3d/);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+
+  await swipe(stage, "right");
+  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+});
+
+test("keeps the current photo visible when a swipe outruns image decoding", async ({ page }) => {
+  await page.addInitScript(() => {
+    const decode = HTMLImageElement.prototype.decode;
+    HTMLImageElement.prototype.decode = function () {
+      if (
+        this.classList.contains("site-image-dialog-image--swipe-neighbor") &&
+        !document.documentElement.hasAttribute("data-test-allow-swipe-decode")
+      ) {
+        return new Promise<void>(() => {});
+      }
+      return decode.call(this);
+    };
+  });
+  // The fixture has already navigated; install the decode override before opening.
+  await page.reload({ waitUntil: "domcontentloaded" });
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  const neighbor = stage.locator(".site-image-dialog-image--swipe-neighbor");
+
+  await expect
+    .poll(() =>
+      dialog
+        .locator("[data-image-dialog-image]")
+        .evaluate((element) => (element as HTMLImageElement).naturalWidth),
+    )
+    .toBeGreaterThan(0);
+
+  const lockedToCurrent = await stage.evaluate((element) => {
+    const image = element.querySelector("[data-image-dialog-image]");
+    if (!(image instanceof HTMLImageElement)) return false;
+    const box = element.getBoundingClientRect();
+    const y = box.top + box.height / 2;
+    const startX = box.left + box.width / 2;
+    const endX = startX - box.width * 1.2;
+    const dispatch = (type: string, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 80,
+          pointerType: "touch",
+          isPrimary: true,
+          clientX,
+          clientY: y,
+        }),
+      );
+
+    dispatch("pointerdown", startX);
+    dispatch("pointermove", endX);
+    const drawn = image.getBoundingClientRect();
+    dispatch("pointerup", endX);
+    return drawn.left <= startX && drawn.right >= startX && image.naturalWidth > 0;
+  });
+
+  expect(lockedToCurrent).toBe(true);
+  await expect(neighbor).toHaveCount(0);
+  await expect(stage).not.toHaveAttribute("data-gallery-swipe-settling");
+  await expect(status).toHaveText("Image 1 sur 2 : konachan-382339.jpg");
+
+  await page.locator("html").evaluate((element) => {
+    element.setAttribute("data-test-allow-swipe-decode", "");
+  });
+  await swipe(stage, "left");
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+});
+
+test("continues a second touch from the positions already on screen", async ({ page }) => {
+  if ((await page.locator("html").getAttribute("data-motion")) !== "on") {
+    await page.locator(".site-motion-trigger").click();
+  }
+  const { dialog } = await openLightbox(page);
+  const stage = dialog.locator("[data-image-dialog-stage]");
+  const status = dialog.locator("[data-image-status]");
+  await swipe(stage, "left");
+  await expect
+    .poll(() => stage.evaluate((element) => element.getAnimations({ subtree: true }).length))
+    .toBe(2);
+
+  const delta = await stage.evaluate((element) => {
+    const outgoing = element.querySelector("[data-image-dialog-image]");
+    const incoming = element.querySelector(".site-image-dialog-image--swipe-neighbor");
+    if (!(outgoing instanceof HTMLElement) || !(incoming instanceof HTMLElement)) return null;
+    for (const animation of [...outgoing.getAnimations(), ...incoming.getAnimations()]) {
+      animation.pause();
+      animation.currentTime = 140;
+    }
+    const offset = (image: HTMLElement) =>
+      new DOMMatrixReadOnly(getComputedStyle(image).transform).m41;
+    const before = [offset(outgoing), offset(incoming)];
+    const box = element.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const dispatch = (type: string, clientX: number) =>
+      element.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 70,
+          pointerType: "touch",
+          isPrimary: true,
+          clientX,
+          clientY: y,
+        }),
+      );
+    dispatch("pointerdown", x);
+    const after = [offset(outgoing), offset(incoming)];
+    dispatch("pointermove", x + 18);
+    const moved = [offset(outgoing), offset(incoming)];
+    dispatch("pointerup", x + 18);
+    return {
+      incomingStart: before[1],
+      outgoingShift: after[0] - before[0],
+      incomingShift: after[1] - before[1],
+      follow: moved[1] - after[1],
+    };
+  });
+  expect(delta).not.toBeNull();
+  expect(Math.abs(delta!.incomingStart)).toBeGreaterThan(3);
+  expect(Math.abs(delta!.outgoingShift)).toBeLessThan(1);
+  expect(Math.abs(delta!.incomingShift)).toBeLessThan(1);
+  expect(delta!.follow).toBeCloseTo(18, 0);
+  await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
+});
+
 test("fades the actual scrim continuously during dismissal, with and without motion", async ({
   page,
 }) => {

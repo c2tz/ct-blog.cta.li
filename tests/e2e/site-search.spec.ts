@@ -119,6 +119,44 @@ test("keeps search and tags when switching between simple and detailed mode", as
   }
 });
 
+test("does not force a scrollbar while the search dialog opens", async ({ page }) => {
+  await gotoRoute(page, "/");
+  const { openButton } = await warmSearch(page);
+  const host = page.locator("[data-search-dialog]");
+  await host.evaluate((element) => {
+    element.addEventListener(
+      "open",
+      () => {
+        const scroller = element.shadowRoot?.querySelector(".scroller");
+        element.setAttribute(
+          "data-test-opening-overflow",
+          scroller ? getComputedStyle(scroller).overflowY : "missing",
+        );
+      },
+      { once: true },
+    );
+  });
+
+  await openButton.click();
+  await expect(host).toHaveAttribute("data-test-opening-overflow", "auto");
+  await expect(page.getByRole("dialog", { name: "Recherche" })).toBeVisible();
+
+  const scrolled = await host.evaluate(async (element) => {
+    const scroller = element.shadowRoot?.querySelector<HTMLElement>(".scroller");
+    const content = element.querySelector<HTMLElement>(".site-search-dialog-content");
+    if (!scroller || !content) return 0;
+    const filler = document.createElement("div");
+    filler.style.height = "1600px";
+    content.append(filler);
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+    });
+    scroller.scrollTop = 100;
+    return scroller.scrollTop;
+  });
+  expect(scrolled).toBeGreaterThan(0);
+});
+
 test("shows the official four-color progress while the search dialog opens slowly", async ({
   page,
 }) => {
@@ -129,13 +167,14 @@ test("shows the official four-color progress while the search dialog opens slowl
   await expect(openProgress).toHaveAttribute("indeterminate", "");
   await expect(openProgress).toHaveAttribute("four-color", /^(?:|true)$/);
   await page.locator("[data-search-dialog]").evaluate((element) => {
+    const released = new Promise<void>((resolve) => {
+      element.addEventListener("test-search-dialog-ready", () => resolve(), { once: true });
+    });
     void customElements.whenDefined("md-dialog").then(() => {
       const materialDialog = element as HTMLElement & { show(): Promise<void> };
       const show = materialDialog.show.bind(materialDialog);
       materialDialog.show = async () => {
-        await new Promise((resolve) => {
-          window.setTimeout(resolve, 350);
-        });
+        await released;
         await show();
       };
     });
@@ -143,6 +182,7 @@ test("shows the official four-color progress while the search dialog opens slowl
 
   await openButton.click();
   await expect(openProgress).toBeVisible();
+  await page.locator("[data-search-dialog]").dispatchEvent("test-search-dialog-ready");
   await expect(dialog).toBeVisible();
   await expect(openProgress).toBeHidden();
 });
