@@ -132,6 +132,10 @@ html.site-image-dialog-fullscreen body {
   pointer-events: none;
 }
 
+.site-image-dialog-stage[data-gallery-swipe-active] .site-image-dialog-image {
+  will-change: transform;
+}
+
 .site-image-dialog-image--swipe-neighbor {
   z-index: 1;
   pointer-events: none;

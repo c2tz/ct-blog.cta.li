@@ -123,6 +123,7 @@ test("moves both touch slides at a fixed gap and cancels a reversed swipe", asyn
   await swipe(stage, "left", false, async () => {
     await expect(neighbor).toBeVisible();
     await expect(neighbor).toHaveAttribute("aria-hidden", "true");
+    await neighbor.evaluate((element) => element.setAttribute("data-test-swipe-layer", "incoming"));
     const gap = await stage.evaluate((element) => {
       const current = element.querySelector("[data-image-dialog-image]");
       const next = element.querySelector(".site-image-dialog-image--swipe-neighbor");
@@ -137,6 +138,8 @@ test("moves both touch slides at a fixed gap and cancels a reversed swipe", asyn
   await trackpadSwipe(stage, -100);
   await expect(status).toHaveText("Image 2 sur 2 : konachan-382339.jpg");
   await expect(neighbor).toHaveCount(0);
+  await expect(image).toHaveAttribute("data-test-swipe-layer", "incoming");
+  await expect(image).not.toHaveAttribute("aria-hidden");
 
   await swipe(stage, "left", true);
   await expect(neighbor).toHaveCount(0);

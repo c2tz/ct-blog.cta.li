@@ -147,7 +147,13 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.toolbar.addEventListener("pointercancel", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("lostpointercapture", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("keydown", this.handleToolbarKeydown, options);
-    this.image.addEventListener("load", this.handleImageLoad, options);
+    this.stage.addEventListener(
+      "load",
+      (event) => {
+        if (event.target === this.image) this.handleImageLoad();
+      },
+      { ...options, capture: true },
+    );
     window.addEventListener("resize", this.handleViewportChange, options);
     window.visualViewport?.addEventListener("resize", this.handleViewportChange, options);
     window.visualViewport?.addEventListener("scroll", this.handleViewportChange, options);

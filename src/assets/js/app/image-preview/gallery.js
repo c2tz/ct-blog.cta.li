@@ -171,7 +171,7 @@ export const withImagePreviewGallery = (Base) =>
       const outgoingImage = motion ? this.createOutgoingImage(motion) : null;
       this.currentIndex = normalizedIndex;
       this.pendingIndex = undefined;
-      this.image.src = item.src;
+      if (this.image.getAttribute("src") !== item.src) this.image.src = item.src;
       this.image.alt = item.alt || item.label;
       void this.prepareShareFile(item);
       this.dialog.setAttribute("aria-label", `Aperçu de l’image : ${item.label}`);

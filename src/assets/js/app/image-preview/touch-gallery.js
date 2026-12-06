@@ -1,5 +1,5 @@
 import { areSiteAnimationsEnabled } from "../site-motion.js";
-import { clamp, decodeImageSource } from "./support.js";
+import { clamp } from "./support.js";
 
 const TOUCH_GAP_PX = 10;
 const TOUCH_DECAY_PER_SECOND = 10;
@@ -33,7 +33,9 @@ export const withTouchGallery = (Base) =>
           step: this.stage.clientWidth + TOUCH_GAP_PX,
           offset: 0,
           side: 0,
+          pixelRatio: window.devicePixelRatio || 1,
         };
+        this.stage.setAttribute("data-gallery-swipe-active", "");
       }
       const swipe = this.touchGallery;
       const side = -Math.sign(offset);
@@ -47,6 +49,7 @@ export const withTouchGallery = (Base) =>
         neighbor.alt = "";
         neighbor.setAttribute("aria-hidden", "true");
         neighbor.decoding = "async";
+        neighbor.draggable = false;
         this.setOptionalNumericAttribute(neighbor, "width", item.width);
         this.setOptionalNumericAttribute(neighbor, "height", item.height);
         neighbor.src = item.src;
@@ -59,9 +62,12 @@ export const withTouchGallery = (Base) =>
 
     paintTouchGallery(swipe, offset) {
       swipe.offset = offset;
-      this.image.style.transform = `translate3d(${offset}px, 0, 0)`;
+      // Keep the layers on the same device pixel grid. In particular, stop
+      // resampling thin lines in a graph during the last pixels of the slide.
+      const paintedOffset = Math.round(offset * swipe.pixelRatio) / swipe.pixelRatio;
+      this.image.style.transform = `translate3d(${paintedOffset}px, 0, 0)`;
       if (swipe.neighbor) {
-        const neighborOffset = offset + swipe.side * swipe.step;
+        const neighborOffset = paintedOffset + swipe.side * swipe.step;
         swipe.neighbor.style.transform = `translate3d(${neighborOffset}px, 0, 0)`;
       }
     }
@@ -74,11 +80,15 @@ export const withTouchGallery = (Base) =>
 
       if (advance) {
         const neighbor = swipe.neighbor;
-        const loaded =
-          (neighbor?.complete && neighbor.naturalWidth > 0) ||
-          (neighbor && (await decodeImageSource(neighbor.src)));
+        if (neighbor) {
+          try {
+            await neighbor.decode?.();
+          } catch {
+            // A late decode error can follow a successfully loaded image.
+          }
+        }
         if (this.touchGallery !== swipe) return;
-        if (loaded) swipe.targetIndex = swipe.index;
+        if (neighbor?.complete && neighbor.naturalWidth > 0) swipe.targetIndex = swipe.index;
       }
 
       const target = swipe.targetIndex === undefined ? 0 : -swipe.side * swipe.step;
@@ -103,15 +113,29 @@ export const withTouchGallery = (Base) =>
       const swipe = this.touchGallery;
       if (!swipe) return;
       const index = swipe.targetIndex;
-      this.cancelTouchGallery();
+      const neighbor = swipe.neighbor;
       if (
         index === undefined ||
+        !neighbor ||
         !this.isOpen ||
         this.isClosing ||
         this.gestureNavigationBlocked()
       ) {
+        this.cancelTouchGallery();
         return;
       }
+
+      // Keep the exact image Safari has already painted. Removing it and
+      // assigning its URL to a different element can expose a blank frame.
+      const previous = this.image;
+      swipe.neighbor = undefined;
+      this.cancelTouchGallery();
+      neighbor.classList.remove("site-image-dialog-image--swipe-neighbor");
+      neighbor.removeAttribute("aria-hidden");
+      neighbor.setAttribute("data-image-dialog-image", "");
+      this.image = neighbor;
+      previous.remove();
+
       this.setControlsVisible(true);
       void this.renderCurrent(undefined, index);
     }
@@ -123,6 +147,7 @@ export const withTouchGallery = (Base) =>
       if (swipe.frame !== undefined) cancelAnimationFrame(swipe.frame);
       swipe.neighbor?.remove();
       this.image.style.removeProperty("transform");
+      this.stage.removeAttribute("data-gallery-swipe-active");
       this.stage.removeAttribute("data-gallery-swipe-settling");
     }
   };
