@@ -208,6 +208,7 @@ test("opens once from the cold loader without replaying the activation event", a
 test("uses a Material dialog with an accessible, focus-trapped desktop gallery", async ({
   page,
 }) => {
+  await expect(page.locator("#site-image-filmstrip-styles")).toHaveCount(0);
   const { dialog, nativeDialog } = await openLightbox(page);
   const toolbar = dialog.locator("[data-image-dialog-toolbar]");
   const informationButton = toolbar.locator("[data-image-information]");
@@ -233,6 +234,7 @@ test("uses a Material dialog with an accessible, focus-trapped desktop gallery",
   const next = dialog.locator("[data-image-next]");
   const strip = dialog.getByRole("group", { name: "Miniatures de la galerie" });
   const firstThumbnail = strip.getByRole("button").first();
+  await expect(strip).toHaveCSS("position", "fixed");
   await expect(strip.getByRole("button")).toHaveCount(2);
   await expect(firstThumbnail).toHaveAttribute("aria-current", "true");
   await expectFocusWithin(closeButton);
