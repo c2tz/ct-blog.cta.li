@@ -1,5 +1,16 @@
-import "@/assets/css/components/_image-filmstrip.scss";
+import filmstripStyles from "@/assets/css/components/_image-filmstrip.scss?inline";
 import { areSiteAnimationsEnabled } from "../site-motion.js";
+
+function ensureFilmstripStyles() {
+  const id = "site-image-filmstrip-styles";
+  if (document.getElementById(id)) return;
+
+  // Astro otherwise attaches the stylesheet to every page hosting the dialog.
+  const style = document.createElement("style");
+  style.id = id;
+  style.textContent = filmstripStyles;
+  document.head.append(style);
+}
 
 export const withImagePreviewFilmstrip = (Base) =>
   class extends Base {
@@ -35,6 +46,7 @@ export const withImagePreviewFilmstrip = (Base) =>
     buildFilmstrip() {
       const hasGallery =
         this.items.length > 1 && matchMedia("(hover: hover), (pointer: fine)").matches;
+      if (hasGallery) ensureFilmstripStyles();
       this.resetFilmstripInteraction();
       this.cancelThumbnailTransitions();
       this.filmstrip.hidden = !hasGallery;
