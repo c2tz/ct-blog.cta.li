@@ -227,11 +227,7 @@ test("uses a Material dialog with an accessible, focus-trapped desktop gallery",
   await expect(closeButton).toHaveAttribute("type", "button");
   await expect(closeButton).toHaveAttribute("data-tooltip-suppress-pointer-focus", "true");
   await expectPopoverOpen(page.locator("[data-site-tooltip-surface]"), false);
-  await expect(
-    dialog.locator(
-      "[data-image-zoom], [data-image-real-size], md-menu",
-    ),
-  ).toHaveCount(0);
+  await expect(dialog.locator("[data-image-zoom], [data-image-real-size], md-menu")).toHaveCount(0);
 
   const previous = dialog.locator("[data-image-previous]");
   const next = dialog.locator("[data-image-next]");
