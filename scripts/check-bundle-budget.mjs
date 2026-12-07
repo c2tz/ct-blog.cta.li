@@ -498,7 +498,8 @@ async function main() {
       `polices ${formatMeasurement(stats.totalFonts)};`,
       `moteur Pagefind ${formatMeasurement(stats.pagefindRuntime)};`,
       `index Pagefind (informatif) ${formatMeasurement(stats.pagefindIndex)};`,
-      `accueil ${formatMeasurement(stats.routes.home)}.`,
+      `accueil ${formatMeasurement(stats.routes.home)};`,
+      `article brut ${stats.routes.article.rawBytes} B.`,
     ].join(" "),
   );
 }

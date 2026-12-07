@@ -6,6 +6,7 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 import { createMarkdownProcessor } from "@astrojs/markdown-remark";
+import { parseFragment, serialize } from "parse5";
 import remarkHugoMaterialShortcodes from "../src/lib/remark-hugo-material-shortcodes.mjs";
 
 test("production minification preserves authored spacing in rich Markdown content", async () => {
@@ -61,7 +62,10 @@ deux  espaces
       html,
       /Du <strong>gras<\/strong> suivi de l’<em>italique<\/em> et du <code>code<\/code> à lire\./,
     );
-    assert.match(html, /Un <a href="\/">lien<\/a> et un <abbr[^>]*>HTTP<\/abbr> lisibles\./);
+    assert.match(
+      serialize(parseFragment(html)),
+      /Un <a href="\/">lien<\/a> et un <abbr[^>]*>HTTP<\/abbr> lisibles\./,
+    );
     assert.match(html, /Un <button[^>]*>détail<\/button> utile\./);
     assert.match(html, /Une icône <md-icon[^>]*>[^<]+<\/md-icon> dans un encadré\./);
     assert.match(html, /Voir <strong>tous<\/strong> les articles/);

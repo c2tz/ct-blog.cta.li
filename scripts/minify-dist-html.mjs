@@ -21,6 +21,8 @@ const minifyOptions = {
     },
     mangle: true,
   },
+  // Omit quotes only where HTML parses the attribute value identically.
+  removeAttributeQuotes: true,
   removeComments: true,
 };
 
