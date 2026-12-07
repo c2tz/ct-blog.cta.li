@@ -205,7 +205,7 @@ test("opens once from the cold loader without replaying the activation event", a
     .toBe(1);
 });
 
-test("uses a modal Material dialog with only two accessible, focus-trapped controls", async ({
+test("uses a Material dialog with an accessible, focus-trapped desktop gallery", async ({
   page,
 }) => {
   const { dialog, nativeDialog } = await openLightbox(page);
@@ -229,14 +229,23 @@ test("uses a modal Material dialog with only two accessible, focus-trapped contr
   await expectPopoverOpen(page.locator("[data-site-tooltip-surface]"), false);
   await expect(
     dialog.locator(
-      "[data-image-zoom], [data-image-real-size], [data-image-previous], [data-image-next], md-menu",
+      "[data-image-zoom], [data-image-real-size], md-menu",
     ),
   ).toHaveCount(0);
 
+  const previous = dialog.locator("[data-image-previous]");
+  const next = dialog.locator("[data-image-next]");
+  const strip = dialog.getByRole("group", { name: "Miniatures de la galerie" });
+  const firstThumbnail = strip.getByRole("button").first();
+  await expect(strip.getByRole("button")).toHaveCount(2);
+  await expect(firstThumbnail).toHaveAttribute("aria-current", "true");
   await expectFocusWithin(closeButton);
   await pressTabAndExpectFocus(closeButton, informationButton);
-  await pressTabAndExpectFocus(informationButton, closeButton);
-  await pressTabAndExpectFocus(closeButton, informationButton, "Shift+Tab");
+  await pressTabAndExpectFocus(informationButton, previous);
+  await pressTabAndExpectFocus(previous, next);
+  await pressTabAndExpectFocus(next, firstThumbnail);
+  await pressTabAndExpectFocus(firstThumbnail, closeButton);
+  await pressTabAndExpectFocus(closeButton, firstThumbnail, "Shift+Tab");
   await page.keyboard.press("Tab");
   await expectFocusWithin(closeButton);
   await informationButton.dispatchEvent("pointerdown", { button: 0, pointerType: "mouse" });
@@ -249,6 +258,12 @@ test("uses a modal Material dialog with only two accessible, focus-trapped contr
   await expect(image).toHaveAttribute("alt", initialAlt ?? "");
   await expect(dialog.locator("[data-image-status]")).toHaveText(
     "Image 2 sur 2 : konachan-382339.jpg",
+  );
+  await expect(strip.getByRole("button").last()).toHaveAttribute("aria-current", "true");
+  await firstThumbnail.click();
+  await expect(firstThumbnail).toHaveAttribute("aria-current", "true");
+  await expect(dialog.locator("[data-image-status]")).toHaveText(
+    "Image 1 sur 2 : konachan-382339.jpg",
   );
 });
 

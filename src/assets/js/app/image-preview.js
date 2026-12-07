@@ -7,6 +7,7 @@ import {
   requiredElement,
   isHistoryMarker,
 } from "./image-preview/support.js";
+import { withImagePreviewFilmstrip } from "./image-preview/filmstrip.js";
 import { withImagePreviewGallery } from "./image-preview/gallery.js";
 import { withImagePreviewGestures } from "./image-preview/gestures.js";
 import { withImagePreviewInformation } from "./image-preview/information.js";
@@ -24,7 +25,9 @@ let pageLoadListenerInstalled = false;
 const ImagePreviewControllerBase = withImagePreviewLifecycle(
   withImagePreviewInformation(
     withImagePreviewGallery(
-      withImagePreviewToolbar(withImagePreviewGestures(withImagePreviewViewport(class {}))),
+      withImagePreviewFilmstrip(
+        withImagePreviewToolbar(withImagePreviewGestures(withImagePreviewViewport(class {}))),
+      ),
     ),
   ),
 );
@@ -38,6 +41,10 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.stage = requiredElement(dialog, "[data-image-dialog-stage]");
     this.image = requiredElement(dialog, "[data-image-dialog-image]");
     this.toolbar = requiredElement(dialog, "[data-image-dialog-toolbar]");
+    this.filmstrip = requiredElement(dialog, "[data-image-dialog-filmstrip]");
+    this.arrows = requiredElement(dialog, "[data-image-dialog-arrows]");
+    this.previousButton = requiredElement(this.arrows, "[data-image-previous]");
+    this.nextButton = requiredElement(this.arrows, "[data-image-next]");
     this.informationButton = requiredElement(dialog, "[data-image-information]");
     this.closeButton = requiredElement(dialog, "[data-image-close]");
     this.status = requiredElement(dialog, "[data-image-status]");
@@ -147,6 +154,22 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.toolbar.addEventListener("pointercancel", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("lostpointercapture", this.handleToolbarPointerCancel, options);
     this.toolbar.addEventListener("keydown", this.handleToolbarKeydown, options);
+    this.filmstrip.addEventListener("click", this.handleThumbnailClick, options);
+    this.filmstrip.addEventListener("wheel", this.handleFilmstripWheel, {
+      ...options,
+      passive: false,
+    });
+    this.filmstrip.addEventListener("scroll", this.handleFilmstripScroll, {
+      ...options,
+      passive: true,
+    });
+    this.filmstrip.addEventListener("pointerdown", this.handleFilmstripPointerDown, options);
+    this.filmstrip.addEventListener("pointermove", this.handleFilmstripPointerMove, options);
+    this.filmstrip.addEventListener("pointerup", this.handleFilmstripPointerEnd, options);
+    this.filmstrip.addEventListener("pointercancel", this.handleFilmstripPointerEnd, options);
+    this.filmstrip.addEventListener("lostpointercapture", this.handleFilmstripPointerEnd, options);
+    this.previousButton.addEventListener("click", () => this.previous(), options);
+    this.nextButton.addEventListener("click", () => this.next(), options);
     this.stage.addEventListener(
       "load",
       (event) => {
@@ -184,7 +207,10 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   }
 
   syncMotionPreference = () => {
-    if (!areSiteAnimationsEnabled()) this.cancelImageMotion();
+    if (!areSiteAnimationsEnabled()) {
+      this.cancelImageMotion();
+      this.cancelThumbnailTransitions();
+    }
     initMaterialMotion();
   };
 
@@ -232,7 +258,13 @@ class ImagePreviewController extends ImagePreviewControllerBase {
                 this.shareButton,
                 this.fullscreenButton,
               ]
-            : [this.informationButton, this.closeButton],
+            : [
+                this.informationButton,
+                this.previousButton,
+                this.nextButton,
+                this.activeThumbnail,
+                this.closeButton,
+              ],
         );
       }
       return;
@@ -359,7 +391,8 @@ class ImagePreviewController extends ImagePreviewControllerBase {
   cycleKeyboardFocus(event, candidates) {
     const controls = candidates.filter(
       (control) =>
-        control.isConnected &&
+        control?.isConnected &&
+        control.getClientRects().length > 0 &&
         !control.hidden &&
         !control.hasAttribute("hidden") &&
         !control.hasAttribute("disabled") &&

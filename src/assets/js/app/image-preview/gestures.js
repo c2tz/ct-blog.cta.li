@@ -526,6 +526,7 @@ export const withImagePreviewGestures = (Base) =>
         this.pendingTabFocus = undefined;
       }
       this.controlsVisible = visible;
+      this.shell.toggleAttribute("data-image-controls-hidden", !visible);
       this.toolbar.classList.toggle("is-hidden", !visible);
       this.toolbar.classList.toggle("is-closing", closing);
       this.toolbar.toggleAttribute("inert", !visible);
