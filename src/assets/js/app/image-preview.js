@@ -41,10 +41,7 @@ class ImagePreviewController extends ImagePreviewControllerBase {
     this.stage = requiredElement(dialog, "[data-image-dialog-stage]");
     this.image = requiredElement(dialog, "[data-image-dialog-image]");
     this.toolbar = requiredElement(dialog, "[data-image-dialog-toolbar]");
-    this.filmstrip = requiredElement(dialog, "[data-image-dialog-filmstrip]");
-    this.arrows = requiredElement(dialog, "[data-image-dialog-arrows]");
-    this.previousButton = requiredElement(this.arrows, "[data-image-previous]");
-    this.nextButton = requiredElement(this.arrows, "[data-image-next]");
+    this.createFilmstripControls();
     this.informationButton = requiredElement(dialog, "[data-image-information]");
     this.closeButton = requiredElement(dialog, "[data-image-close]");
     this.status = requiredElement(dialog, "[data-image-status]");

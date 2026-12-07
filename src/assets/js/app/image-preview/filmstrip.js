@@ -1,7 +1,37 @@
+import "@/assets/css/components/_image-filmstrip.scss";
 import { areSiteAnimationsEnabled } from "../site-motion.js";
 
 export const withImagePreviewFilmstrip = (Base) =>
   class extends Base {
+    createFilmstripControls() {
+      this.arrows = document.createElement("div");
+      this.arrows.className = "site-image-dialog-arrows";
+      this.arrows.dataset.imageDialogArrows = "";
+      this.arrows.hidden = true;
+      const arrow = (direction, label, icon) => {
+        const button = document.createElement("md-icon-button");
+        button.type = "button";
+        button.setAttribute("aria-label", label);
+        button.setAttribute(`data-image-${direction}`, "");
+        const glyph = document.createElement("md-icon");
+        glyph.setAttribute("aria-hidden", "true");
+        glyph.textContent = String.fromCodePoint(icon);
+        button.append(glyph);
+        return button;
+      };
+      this.previousButton = arrow("previous", "Image précédente", 0xe5cb);
+      this.nextButton = arrow("next", "Image suivante", 0xe5cc);
+      this.arrows.append(this.previousButton, this.nextButton);
+
+      this.filmstrip = document.createElement("div");
+      this.filmstrip.className = "site-image-dialog-filmstrip";
+      this.filmstrip.dataset.imageDialogFilmstrip = "";
+      this.filmstrip.setAttribute("role", "group");
+      this.filmstrip.setAttribute("aria-label", "Miniatures de la galerie");
+      this.filmstrip.hidden = true;
+      this.toolbar.before(this.arrows, this.filmstrip);
+    }
+
     buildFilmstrip() {
       const hasGallery =
         this.items.length > 1 && matchMedia("(hover: hover), (pointer: fine)").matches;
