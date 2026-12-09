@@ -475,7 +475,11 @@ export async function checkBundleBudget({
   ];
 
   if (failures.length > 0) {
-    throw new Error(`Budget de bundles dépassé :\n- ${failures.join("\n- ")}`);
+    const details =
+      collectBudgetFailures("article", stats.routes.article, budgets.routes.article).length > 0
+        ? `\n${formatInitialArticleFiles(stats.routes.article)}`
+        : "";
+    throw new Error(`Budget de bundles dépassé :\n- ${failures.join("\n- ")}${details}`);
   }
 
   return stats;
@@ -485,6 +489,13 @@ function formatMeasurement(measurement) {
   return SIZE_FIELDS.map(
     (field) => `${field.replace("Bytes", "")} ${formatBytes(measurement[field])}`,
   ).join(", ");
+}
+
+function formatInitialArticleFiles(article) {
+  return [
+    "Fichiers initiaux de la route article :",
+    ...article.files.map((file) => `- ${file.path}: ${formatMeasurement(file)}`),
+  ].join("\n");
 }
 
 async function main() {
@@ -500,6 +511,7 @@ async function main() {
       `index Pagefind (informatif) ${formatMeasurement(stats.pagefindIndex)};`,
       `accueil ${formatMeasurement(stats.routes.home)};`,
       `article brut ${stats.routes.article.rawBytes} B.`,
+      `\n${formatInitialArticleFiles(stats.routes.article)}`,
     ].join(" "),
   );
 }

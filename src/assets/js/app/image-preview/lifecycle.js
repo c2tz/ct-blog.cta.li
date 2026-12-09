@@ -65,6 +65,7 @@ export const withImagePreviewLifecycle = (Base) =>
       this.resetView();
       this.resetToolbarPosition();
       this.status.textContent = "";
+      this.clearFilmstrip();
       this.isOpen = false;
       this.isClosing = false;
       this.fullscreenFallback = false;
@@ -178,6 +179,7 @@ export const withImagePreviewLifecycle = (Base) =>
 
     destroy() {
       this.abortController.abort();
+      this.clearFilmstrip();
       this.cancelImageMotion();
       this.clearTapTimer();
       this.resetToolbarPosition();

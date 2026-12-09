@@ -21,11 +21,19 @@ export const withImagePreviewGallery = (Base) =>
     async open(sourceImage, { restoreFocus = false } = {}) {
       if (this.isOpen || this.dialog.open) return;
 
-      const selectedItem = this.getImagePreviewItem(sourceImage);
+      const encodedThumbnails = sourceImage.closest("[data-image-thumbnail-sources]")?.dataset
+        .imageThumbnailSources;
+      let thumbnailSources = {};
+      try {
+        if (encodedThumbnails) thumbnailSources = JSON.parse(encodedThumbnails) ?? {};
+      } catch {
+        // A thumbnail mapping is only a performance hint.
+      }
+      const selectedItem = this.getImagePreviewItem(sourceImage, thumbnailSources);
       if (!selectedItem) return;
 
       this.items = this.getImagePreviewCandidates(sourceImage)
-        .map((image) => this.getImagePreviewItem(image))
+        .map((image) => this.getImagePreviewItem(image, thumbnailSources))
         .filter(Boolean);
       if (!this.items.length) this.items = [selectedItem];
       this.currentIndex = Math.max(
@@ -57,6 +65,7 @@ export const withImagePreviewGallery = (Base) =>
       }
       this.finishInformationClose(false);
       this.setControlsVisible(true);
+      this.buildFilmstrip();
       await this.renderCurrent();
       // Release focus before hiding its popover. WebKit can stall between
       // top-layer updates when a focused descendant becomes hidden.
@@ -89,6 +98,7 @@ export const withImagePreviewGallery = (Base) =>
           return;
         }
         if (this.isOpen && !this.isClosing && this.dialog.open) {
+          this.revealActiveThumbnail();
           // Do not overwrite a Tab move made while the opening animation was
           // still resolving. The Material dialog's autofocus already covers
           // the default close-button target during that interval.
@@ -113,9 +123,10 @@ export const withImagePreviewGallery = (Base) =>
       return images.length ? images : [activeImage];
     }
 
-    getImagePreviewItem(image) {
+    getImagePreviewItem(image, thumbnailSources) {
       const src = image.currentSrc || image.src;
       if (!src) return null;
+      const fallbackSource = new URL(image.src || src, document.baseURI);
 
       return {
         alt: image.alt,
@@ -124,6 +135,7 @@ export const withImagePreviewGallery = (Base) =>
         label: this.getImageLabel(image, src),
         lastModified: image.dataset.imageModifiedAt,
         src,
+        thumbnailSrc: thumbnailSources[fallbackSource.pathname + fallbackSource.search],
         width: image.naturalWidth || this.getNumericAttribute(image, "width"),
       };
     }
@@ -145,13 +157,13 @@ export const withImagePreviewGallery = (Base) =>
       return Number.isFinite(value) && value > 0 ? value : undefined;
     }
 
-    async renderCurrent(motion, index = this.currentIndex) {
+    async renderCurrent(motion, index = this.currentIndex, fromFilmstripScroll = false) {
       const normalizedIndex = ((index % this.items.length) + this.items.length) % this.items.length;
       const item = this.items[normalizedIndex];
       if (!item) return;
       const request = ++this.renderRequest;
 
-      if (motion && !(await decodeImageSource(item.src))) {
+      if ((motion || fromFilmstripScroll) && !(await decodeImageSource(item.src))) {
         if (request === this.renderRequest) this.pendingIndex = undefined;
         return;
       }
@@ -159,7 +171,7 @@ export const withImagePreviewGallery = (Base) =>
         request !== this.renderRequest ||
         !this.isOpen ||
         this.isClosing ||
-        (motion && this.gestureNavigationBlocked())
+        ((motion || fromFilmstripScroll) && this.gestureNavigationBlocked())
       ) {
         if (request === this.renderRequest) this.pendingIndex = undefined;
         return;
@@ -170,6 +182,7 @@ export const withImagePreviewGallery = (Base) =>
       if (!areSiteAnimationsEnabled()) motion = undefined;
       const outgoingImage = motion ? this.createOutgoingImage(motion) : null;
       this.selectGalleryItem(item, normalizedIndex);
+      if (!fromFilmstripScroll) this.syncActiveThumbnail();
 
       if (motion) {
         this.outgoingImage = outgoingImage;
@@ -273,6 +286,7 @@ export const withImagePreviewGallery = (Base) =>
     goTo(index, motion) {
       if (this.items.length < 1 || this.gestureNavigationBlocked()) return;
 
+      this.resetFilmstripInteraction();
       this.hideTooltip();
       this.setControlsVisible(true);
       this.pendingIndex = ((index % this.items.length) + this.items.length) % this.items.length;
