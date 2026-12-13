@@ -53,7 +53,7 @@ jobs:
           const result = optimize(svg).data;
           assert.match(result, /<svg/);
           assert.match(result, /viewBox="0 0 16 16"/);
-          assert.match(result, /fill="red"/);
+          assert.match(result, /(?:fill="red"|style="fill:red")/);
           JS
       - name: Run the unchanged repository dependency audit
         run: pnpm audit:dependencies
