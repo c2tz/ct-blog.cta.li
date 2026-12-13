@@ -11,6 +11,8 @@ packageExtensions:
       "@emnapi/runtime": 1.11.3
 
 overrides:
+  # Remove when SVGO and its selector engine require the patched release.
+  css-what@<8.1.0: 8.1.0
   # Keep transitive security fixes above their vulnerable ranges.
   "@xmldom/xmldom@^0.8.0": 0.8.15
   # get-uri uses the unchanged Client API; remove when it accepts basic-ftp 6.
