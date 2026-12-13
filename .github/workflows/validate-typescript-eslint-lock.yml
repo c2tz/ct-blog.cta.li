@@ -1,0 +1,42 @@
+name: Validate typescript-eslint lock after Astro update
+
+on:
+  push:
+    branches:
+      - codex/ci-typescript-eslint-lock-on-astro
+
+permissions:
+  contents: read
+
+jobs:
+  candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version-file: package.json
+      - name: Resolve the selected typescript-eslint version against the new base
+        run: |
+          pnpm install --lockfile-only --no-frozen-lockfile --ignore-scripts
+          git diff --stat -- pnpm-lock.yaml
+      - name: Validate frozen installation
+        run: pnpm install --frozen-lockfile --ignore-scripts
+      - name: Verify the installed typescript-eslint and run the unchanged audit
+        run: |
+          node -e "require('node:assert/strict').equal(require('typescript-eslint/package.json').version, '8.75.0')"
+          pnpm audit:dependencies
+      - name: Preserve the candidate for review
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: typescript-eslint-lock-candidate
+          path: |
+            package.json
+            pnpm-lock.yaml
+            reports/dependency-audit.md
+          if-no-files-found: error
+          retention-days: 2
