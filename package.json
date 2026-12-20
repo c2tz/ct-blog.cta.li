@@ -69,7 +69,7 @@
     "@vercel/firewall": "^1.2.6",
     "@vercel/speed-insights": "^2.1.1",
     "ai": "^7.0.187",
-    "astro": "^7.5.0",
+    "astro": "^7.5.2",
     "fonteditor-core": "^2.6.3",
     "media-chrome": "4.19.5",
     "rehype-autolink-headings": "^7.1.0",
